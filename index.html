@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1030">
+<title>Katha Video Maker</title>
+<style>
+  :root{
+    --bg:#0b0e24; --card:#161b3d; --card2:#1e2450; --line:#2b3270;
+    --txt:#eef0ff; --dim:#a8afd8; --accent:#ffd166; --ok:#3ddc97; --warn:#ff8a5c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:"Noto Sans Tamil","Nirmala UI",system-ui,-apple-system,"Segoe UI",sans-serif}
+  body{padding-bottom:32px}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 14px 0}
+  header{display:flex;align-items:center;gap:10px;padding:6px 2px 14px}
+  header .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#ffd166,#ff5c8a);
+    display:flex;align-items:center;justify-content:center;font-size:20px}
+  header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
+  header .sub{font-size:12px;color:var(--dim);margin-top:2px}
+  .step{display:none}
+  .step.on{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  h2{font-size:16px;margin:0 0 8px}
+  .hint{font-size:13px;color:var(--dim);line-height:1.5;margin:0 0 10px}
+  textarea{width:100%;min-height:110px;background:var(--card2);color:var(--txt);border:1px solid var(--line);
+    border-radius:12px;padding:12px;font-size:16px;line-height:1.55;font-family:inherit;resize:vertical}
+  button{font-family:inherit;font-size:16px;border-radius:12px;border:1px solid var(--line);
+    background:var(--card2);color:var(--txt);padding:12px 14px;cursor:pointer}
+  button:active{transform:scale(.99)}
+  .big{width:100%;padding:16px;font-size:17px;font-weight:700;background:linear-gradient(135deg,#ffd166,#ff9f45);color:#221a00;border:none}
+  .big.alt{background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:600}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>button{flex:1 1 46%}
+  .tpl{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+  .tpl button{text-align:left;display:flex;gap:10px;align-items:center;padding:11px 12px;font-size:15px}
+  .tpl .emoji{font-size:20px;width:26px;text-align:center}
+  .tpl small{display:block;color:var(--dim);font-size:12px;margin-top:2px;font-weight:400}
+  .srow{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .srow:last-child{border-bottom:none}
+  .srow .who{flex:0 0 96px}
+  .srow select{width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);
+    border-radius:10px;padding:8px 6px;font-size:13px;font-family:inherit}
+  .srow .txt{flex:1}
+  .srow textarea{min-height:74px;font-size:15px;padding:9px}
+  input.titlein{width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);
+    border-radius:10px;padding:11px 12px;font-size:16px;font-family:inherit}
+  .srow .tools{display:flex;flex-direction:column;gap:6px}
+  .iconbtn{width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px}
+  .pill{display:inline-block;font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 9px;margin-right:6px}
+  .status{font-size:13px;color:var(--dim);min-height:20px;margin-top:10px;line-height:1.45}
+  .status b{color:var(--accent);font-weight:600}
+  .bar{height:8px;border-radius:999px;background:var(--card2);overflow:hidden;margin-top:10px;display:none}
+  .bar.on{display:block}
+  .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#3ddc97);transition:width .25s}
+  canvas#stage{width:100%;max-width:300px;border-radius:16px;display:block;margin:0 auto;background:#000}
+  .player{width:100%;border-radius:14px;background:#000;display:block}
+  .ok{color:var(--ok)} .warn{color:var(--warn)}
+  .foot{font-size:11px;color:#6b74a8;text-align:center;margin:18px 0 8px;line-height:1.6}
+  .back{background:none;border:none;color:var(--dim);padding:6px 2px;font-size:14px}
+  .kv{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);padding:4px 0}
+  .kv b{color:var(--txt);font-weight:600}
+  a.dl{display:block;text-align:center;text-decoration:none}
+  .note{font-size:12px;color:var(--warn);line-height:1.5;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎬</div>
+    <div>
+      <h1>Katha Video Maker</h1>
+      <div class="sub">கதை → script → வீடியோ. Free, login இல்ல.</div>
+    </div>
+  </header>
+
+  <!-- STEP 1: story -->
+  <section id="step1" class="step on">
+    <div class="card">
+      <h2>1. கதையை தேர்ந்தெடுங்க</h2>
+      <p class="hint">Ready கதை ஒண்ணை tap பண்ணுங்க. இல்லாட்டி கீழே உங்க கதையை எழுதுங்க.</p>
+      <div class="tpl" id="tplList"></div>
+    </div>
+    <div class="card">
+      <h2>அல்லது உங்க கதை</h2>
+      <textarea id="storyText" placeholder="உங்க கதையை இங்க எழுதுங்க (Tamil or English). உதாரணம்: காலைல பால் வண்டி வந்தது. நண்பன் போன் பண்ணான்..."></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="big" id="toScript">Script பாரு →</button>
+      </div>
+      <div class="status" id="s1status"></div>
+    </div>
+  </section>
+
+  <!-- STEP 2: script -->
+  <section id="step2" class="step">
+    <div class="card">
+      <h2>2. Script</h2>
+      <p class="hint">யாரு பேசுறாங்க அப்படின்னு மாத்தலாம். வரிகளை edit பண்ணலாம். ▶ tap பண்ணா அந்த வரி கேட்கும்.</p>
+      <label class="hint" for="titleIn">வீடியோ தலைப்பு</label>
+      <input class="titlein" id="titleIn" value="" placeholder="என் கதை">
+      <div id="scriptList" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="addLine">+ வரி சேர்</button>
+        <button id="regen">↻ மீண்டும் எழுது</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="kv"><span>மொத்த நேரம் (கிட்டத்தட்ட)</span><b id="estDur">—</b></div>
+      <div class="kv"><span>வரிகள்</span><b id="lineCount">0</b></div>
+      <button class="big" id="toVideo" style="margin-top:10px">3. வீடியோ பண்ணு 🎬</button>
+      <button class="back" id="back1">← கதைக்கு திரும்பு</button>
+      <div class="status" id="s2status"></div>
+    </div>
+  </section>
+
+  <!-- STEP 3: video -->
+  <section id="step3" class="step">
+    <div class="card">
+      <h2>3. வீடியோ</h2>
+      <canvas id="stage" width="720" height="1280"></canvas>
+      <div class="bar" id="bar"><i></i></div>
+      <div class="status" id="s3status">தயார். "பதிவு செய்" tap பண்ணுங்க.</div>
+      <p class="hint" style="margin-top:10px">முதல் தடவை வாய்ஸ் engine ~7MB download ஆகும் (அப்புறம் cache-ல இருக்கும்). பதிவு நடக்கும்போது போன் screen-ஐ off பண்ணாதீங்க.</p>
+      <button class="big" id="record" style="margin-top:10px">🎬 பதிவு செய்</button>
+      <button class="big alt" id="preview" style="margin-top:8px">▶ முன்னோட்டம் (சத்தத்தோட)</button>
+      <button class="back" id="back2">← Script-க்கு திரும்பு</button>
+    </div>
+    <div class="card" id="resultCard" style="display:none">
+      <h2>வீடியோ தயார் ✅</h2>
+      <video class="player" id="player" controls playsinline></video>
+      <div class="kv" style="margin-top:8px"><span>கோப்பு</span><b id="fName">—</b></div>
+      <div class="kv"><span>அளவு</span><b id="fSize">—</b></div>
+      <div class="kv"><span>நேரம்</span><b id="fDur">—</b></div>
+      <div class="kv"><span>வகை</span><b id="fType">—</b></div>
+      <a class="dl big" id="dlLink" download style="margin-top:12px;text-decoration:none;display:block">⬇ போன்ல save பண்ணு</a>
+      <button class="big alt" id="shareBtn" style="margin-top:8px;display:none">📤 Share (Instagram-க்கு)</button>
+      <div class="note" id="typeNote" style="display:none"></div>
+    </div>
+    <div class="foot">எல்லா சத்தமும் உங்க போன்லேயே உருவாகுது. Internet தேவை இல்ல (முதல் load-க்கு மட்டும்). காசு இல்ல, login இல்ல.</div>
+  </section>
+</div>
+
+<script type="module">
+/* ============================================================
+   Katha Video Maker — story → script → vertical video with voices
+   All client side. Tamil voices: eSpeak-ng (wasm) from jsDelivr.
+   ============================================================ */
+
+const ENGINE_URL = 'https://cdn.jsdelivr.net/npm/espeak-ng@1.0.2/dist/';
+const FONT_TAMIL = 'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5/files/noto-sans-tamil-tamil-400-normal.woff2';
+const FONT_TAMIL_B = 'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5/files/noto-sans-tamil-tamil-700-normal.woff2';
+const FONT_LATIN = 'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5/files/noto-sans-tamil-latin-400-normal.woff2';
+
+const SPEAKERS = {
+  N: {key:'N', name:'கதை சொல்றவர்', initial:'க', color:'#7c5cff', voice:'ta',    pitch:38, speed:150},
+  A: {key:'A', name:'அருள்',        initial:'அ', color:'#2ea3ff', voice:'ta+m3', pitch:60, speed:178},
+  B: {key:'B', name:'மீனா',         initial:'மீ', color:'#ff5c8a', voice:'ta+f3', pitch:80, speed:186},
+  O: {key:'O', name:'பொருள்',       initial:'பொ', color:'#ffb02e', voice:'ta',    pitch:96, speed:215}
+};
+const SPEAKER_ORDER = ['N','A','B','O'];
+
+/* ---------------- templates ---------------- */
+const TEMPLATES = [
+  {id:'parcel', emoji:'📦', title:'பார்சல் வந்தது', tag:'delivery',
+   lines:[
+     ['N','மதியம் இரண்டு மணி. வாசல்ல டெலிவரி பாய் நிக்கிறான்.'],
+     ['A','அண்ணா, உங்க பார்சல் வந்திருக்கு. நீங்க தானே அருள்?'],
+     ['B','ஆமா, நான்தான். எங்கே சைன் பண்ணணும்?'],
+     ['A','இங்கே சைன் பண்ணுங்க. அப்புறம் போன்ல OTP வரும்.'],
+     ['O','டிங் டிங்! உங்க OTP வந்துட்டது.'],
+     ['B','OTP நாலு இரண்டு ஆறு எட்டு. சொல்லிட்டேன்.'],
+     ['A','சரி அக்கா, பார்சல் குடுத்துட்டேன். நல்லா இருங்க.'],
+     ['N','பார்சல் வாங்கி கதவை மூடினாள். நாளைக்கு இன்னொரு டெலிவரி வரும்.']
+   ]},
+  {id:'shop', emoji:'🛍️', title:'கடைக்கு வா', tag:'friend',
+   lines:[
+     ['N','மாலை ஆறு மணி. நண்பன் கடைக்கு போக சொல்றான்.'],
+     ['A','டா, கடைக்கு வர்றியா? புது சரக்கு வந்திருக்காம்.'],
+     ['B','இப்போ வேலை இருக்குடா. எத்தனை மணிக்கு போவோம்?'],
+     ['A','ஏழு மணிக்கு. நான் பைக்கோட வெயிட் பண்றேன்.'],
+     ['O','வ்ரூம்! பெட்ரோல் கொஞ்சம் குறைவா இருக்கு.'],
+     ['B','சரி ஏழு மணிக்கு வா. பெட்ரோல் போட்டுட்டு வர்றேன்.'],
+     ['N','இருவரும் கடைக்கு போனாங்க. நாளைக்கு புது சரக்கு வரும்.']
+   ]},
+  {id:'emi', emoji:'🏦', title:'வங்கி EMI', tag:'bank',
+   lines:[
+     ['N','காலைல போன்ல ஒரு message வந்தது.'],
+     ['O','உங்க கணக்கில இருந்து EMI பணம் கழிக்கப்பட்டது.'],
+     ['A','உங்க இந்த மாச EMI வெற்றிகரமா கட்டிட்டீங்க.'],
+     ['B','சரி. இன்னும் எவ்வளவு பாக்கி இருக்கு?'],
+     ['A','இன்னும் நாலு மாசம். அடுத்த தேதி ஐந்தாம் தேதி.'],
+     ['B','நன்றி. நான் தேதி மறக்காம கவனிச்சுக்கிறேன்.'],
+     ['N','பணம் சரியா போச்சு. ரசீதை சேமிச்சு வச்சார்.']
+   ]},
+  {id:'rent', emoji:'🏠', title:'வீட்டு ஓனர் போன்', tag:'house owner',
+   lines:[
+     ['N','மாசம் முடியுது. வீட்டு ஓனர் போன் பண்ணார்.'],
+     ['A','தம்பி, இந்த மாச வாடகை ஐந்தாம் தேதிக்கு குடுக்கணும்.'],
+     ['B','சரி அண்ணா. நான் நாலாம் தேதியே அனுப்பிடுறேன்.'],
+     ['A','நல்லது. மின்சார பில் நான் பாத்துக்கிறேன்.'],
+     ['O','நாலாம் தேதி: வாடகை அனுப்பப்பட்டது.'],
+     ['B','அண்ணா, வாடகை அனுப்பிட்டேன். சரி பாருங்க.'],
+     ['A','வந்துட்டு தம்பி. நன்றி.'],
+     ['N','வாடகை போச்சு. அடுத்த மாசமும் மறக்காம குடுக்கணும்.']
+   ]},
+  {id:'cricket', emoji:'🏏', title:'கிரிக்கெட் மேட்ச்', tag:'friends',
+   lines:[
+     ['N','ஞாயிற்றுக்கிழமை காலை. நண்பர்கள் கிரிக்கெட் ஆட திட்டம் போடுறாங்க.'],
+     ['A','டா, இன்னிக்கு மேட்ச் ஆடலாமா? மைதானத்துல ஐந்து மணிக்கு.'],
+     ['B','நான் வர்றேன். பேட் எடுத்து வரணுமா?'],
+     ['A','நான் பேட் கொண்டு வர்றேன். நீ பால் மட்டும் எடுத்து வா.'],
+     ['O','நான் தயார்! என்னை ரொம்ப அடிக்காதீங்க.'],
+     ['B','சரி, ஐந்து மணிக்கு பாக்கலாம்.'],
+     ['N','மேட்ச் ஜெயிச்சாங்க. அடுத்த வாரமும் ஆடலாம்னு முடிவு பண்ணாங்க.']
+   ]},
+  {id:'auto', emoji:'🛺', title:'ஆட்டோ', tag:'travel',
+   lines:[
+     ['N','காலைல எட்டு மணி. ஆபீஸ் போக ஆட்டோ பிடிக்கணும்.'],
+     ['B','அண்ணா, ரயில் நிலையம் வரைக்கும் போகணும். எவ்வளவு?'],
+     ['A','நூறு ரூபா ஆகும்.'],
+     ['B','அதிகமா இருக்கு. எண்பது போதும்.'],
+     ['A','சரி ஏறுங்க. நேரமாகுது.'],
+     ['O','வ்ர்ர்ரும்! நேரமா போயிட்டேன்.'],
+     ['B','நன்றி அண்ணா.'],
+     ['N','ஆட்டோவில போய் டிரெயினை பிடிச்சார். இன்னிக்கு நேரமா போயிட்டார்.']
+   ]}
+];
+
+/* ---------------- state ---------------- */
+let scenes = [];          // {spk, text}
+let storyTitle = 'என் கதை';
+let actx = null;          // AudioContext (created on user gesture)
+let engineMod = null, enginePromise = null;
+let lastBlob = null, lastName = '', lastType = '';
+let audioCache = new Map(); // key -> {samples, rate}
+let busy = false;
+
+/* ---------------- dom helpers ---------------- */
+const $ = (id)=>document.getElementById(id);
+const show = (n)=>{ [1,2,3].forEach(i=>$('step'+i).classList.toggle('on', i===n)); window.scrollTo({top:0}); };
+const setStatus = (el, html)=>{ $(el).innerHTML = html; };
+const fmtSize = (b)=> b>1048576 ? (b/1048576).toFixed(1)+' MB' : Math.round(b/1024)+' KB';
+
+/* ---------------- fonts ---------------- */
+async function loadFonts(){
+  try{
+    const faces = [
+      new FontFace('KathaTamil', `url(${FONT_TAMIL})`, {weight:'400'}),
+      new FontFace('KathaTamil', `url(${FONT_TAMIL_B})`, {weight:'700'}),
+      new FontFace('KathaLatin', `url(${FONT_LATIN})`, {weight:'400'})
+    ];
+    for(const f of faces){ await f.load(); document.fonts.add(f); }
+  }catch(e){ /* system font fallback */ }
+}
+loadFonts();
+
+/* ---------------- template list ---------------- */
+(function buildTemplates(){
+  const box = $('tplList');
+  TEMPLATES.forEach(t=>{
+    const b = document.createElement('button');
+    b.innerHTML = `<span class="emoji">${t.emoji}</span><span>${t.title}<small>${t.tag} · ${t.lines.length} வரி</small></span>`;
+    b.onclick = ()=>{
+      storyTitle = t.title;
+      scenes = t.lines.map(([spk,text])=>({spk, text}));
+      renderScript(); show(2);
+    };
+    box.appendChild(b);
+  });
+})();
+
+/* ---------------- story -> script ---------------- */
+const TAMIL = /[\u0B80-\u0BFF]/;
+
+function splitSentences(text){
+  return text
+    .split(/\n+/)
+    .flatMap(l=>l.split(/(?<=[.!?।])\s+/))
+    .map(s=>s.trim())
+    .filter(s=>s.length>0);
+}
+
+function scriptFromStory(text){
+  const sents = splitSentences(text);
+  const out = [];
+  let dlg = 0;
+  for(const s of sents){
+    let m = s.match(/^([^\s:]{1,14})\s*[:：]\s*(.+)$/);
+    if(m){
+      const label = m[1].toLowerCase();
+      const rest = m[2].trim();
+      let spk = 'N';
+      if(/^(narrator|n|கதை)$/.test(label)) spk='N';
+      else if(/^(a|1|அருள்)$/.test(label)) spk='A';
+      else if(/^(b|2|மீனா)$/.test(label)) spk='B';
+      else if(/^(o|object|பொருள்)$/.test(label)) spk='O';
+      else spk = 'A';
+      out.push({spk, text: rest});
+      continue;
+    }
+    const quoted = /[“"«]/.test(s);
+    if(quoted){
+      out.push({spk: dlg++ % 2 === 0 ? 'A' : 'B', text: s.replace(/[“”"«»]/g,'').trim()});
+    }else{
+      out.push({spk:'N', text:s});
+    }
+  }
+  if(!out.length) out.push({spk:'N', text: text.trim()});
+  return out.slice(0, 24);
+}
+
+/* ---------------- script UI ---------------- */
+function renderScript(){
+  const box = $('scriptList');
+  box.innerHTML = '';
+  scenes.forEach((s, i)=>{
+    const row = document.createElement('div');
+    row.className = 'srow';
+    const opts = SPEAKER_ORDER.map(k=>`<option value="${k}" ${k===s.spk?'selected':''}>${SPEAKERS[k].name}</option>`).join('');
+    row.innerHTML = `
+      <div class="who"><select data-i="${i}">${opts}</select></div>
+      <div class="txt"><textarea data-i="${i}">${s.text.replace(/</g,'&lt;')}</textarea></div>
+      <div class="tools">
+        <button class="iconbtn" data-play="${i}" title="கேள்">▶</button>
+        <button class="iconbtn" data-del="${i}" title="நீக்கு">✕</button>
+      </div>`;
+    box.appendChild(row);
+  });
+  box.querySelectorAll('select').forEach(sel=>{
+    sel.onchange = ()=>{ scenes[+sel.dataset.i].spk = sel.value; updateEstimate(); };
+  });
+  box.querySelectorAll('textarea').forEach(ta=>{
+    ta.oninput = ()=>{ scenes[+ta.dataset.i].text = ta.value; updateEstimate(); };
+  });
+  box.querySelectorAll('[data-play]').forEach(b=>{
+    b.onclick = ()=> playLine(+b.dataset.play, b);
+  });
+  box.querySelectorAll('[data-del]').forEach(b=>{
+    b.onclick = ()=>{ scenes.splice(+b.dataset.del,1); renderScript(); };
+  });
+  const ti = $('titleIn');
+  ti.value = storyTitle;
+  ti.oninput = ()=>{ storyTitle = ti.value.trim() || 'என் கதை'; };
+  updateEstimate();
+}
+
+function updateEstimate(){
+  const chars = scenes.reduce((n,s)=>n + s.text.length, 0);
+  const secs = Math.max(2, Math.round(chars/9 + scenes.length*0.45 + 2));
+  $('estDur').textContent = '~' + secs + ' வினாடி';
+  $('lineCount').textContent = scenes.length;
+}
+
+/* ---------------- engine ---------------- */
+async function ensureEngine(){
+  if(engineMod) return engineMod;
+  if(enginePromise) return enginePromise;
+  enginePromise = (async()=>{
+    const m = await import(ENGINE_URL + 'espeak-ng.js');
+    engineMod = m.default;
+    return engineMod;
+  })();
+  enginePromise.catch(()=>{ enginePromise = null; });
+  return enginePromise;
+}
+
+function parseWav(u8){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let off = 12, rate = 22050, dataOff = 0, dataLen = 0;
+  while(off + 8 <= u8.length){
+    const id = String.fromCharCode(u8[off],u8[off+1],u8[off+2],u8[off+3]);
+    const sz = dv.getUint32(off+4, true);
+    if(id === 'fmt ') rate = dv.getUint32(off+12, true);
+    if(id === 'data'){ dataOff = off+8; dataLen = sz; break; }
+    off += 8 + sz + (sz % 2);
+  }
+  const n = Math.floor(dataLen/2);
+  const out = new Float32Array(n);
+  for(let i=0;i<n;i++) out[i] = dv.getInt16(dataOff + i*2, true) / 32768;
+  return {samples: out, rate};
+}
+
+function voiceFor(spk, text){
+  const sp = SPEAKERS[spk] || SPEAKERS.N;
+  const lang = TAMIL.test(text) ? sp.voice : 'en-us';
+  return {voice: lang, pitch: sp.pitch, speed: sp.speed};
+}
+
+async function synth(text, opts){
+  const key = opts.voice + '|' + opts.pitch + '|' + opts.speed + '|' + text;
+  if(audioCache.has(key)) return audioCache.get(key);
+  const ES = await ensureEngine();
+  const args = ['-v', opts.voice, '-p', String(opts.pitch), '-s', String(opts.speed), '-a','170', '-w','o.wav', ' ' + text];
+  let inst;
+  try{
+    inst = await ES({arguments: args, locateFile: f => ENGINE_URL + f});
+  }catch(e){
+    args[1] = opts.voice.split('+')[0];
+    inst = await ES({arguments: args, locateFile: f => ENGINE_URL + f});
+  }
+  const wav = inst.FS.readFile('o.wav');
+  const res = parseWav(new Uint8Array(wav));
+  audioCache.set(key, res);
+  return res;
+}
+
+function bufferOf(res){
+  const b = actx.createBuffer(1, res.samples.length, res.rate);
+  b.copyToChannel(res.samples, 0);
+  return b;
+}
+
+async function playLine(i, btn){
+  if(busy) return;
+  const s = scenes[i]; if(!s || !s.text.trim()) return;
+  busy = true;
+  const old = btn.textContent; btn.textContent = '…';
+  try{
+    if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    await actx.resume();
+    const res = await synth(s.text.trim(), voiceFor(s.spk, s.text));
+    const src = actx.createBufferSource();
+    src.buffer = bufferOf(res);
+    src.connect(actx.destination);
+    src.start();
+    await new Promise(r=>{ src.onended = r; setTimeout(r, res.samples.length/res.rate*1000 + 400); });
+  }catch(e){
+    setStatus('s2status', '<span class="warn">சத்தம் உருவாக்க முடியல: ' + e.message + '</span>');
+  }finally{ btn.textContent = old; busy = false; }
+}
+
+/* ---------------- navigation ---------------- */
+$('toScript').onclick = ()=>{
+  const t = $('storyText').value.trim();
+  if(!t){
+    setStatus('s1status','<span class="warn">மேல ஒரு ready கதையை tap பண்ணுங்க, இல்லாட்டி கீழே எழுதுங்க.</span>');
+    return;
+  }
+  storyTitle = 'என் கதை';
+  scenes = scriptFromStory(t);
+  renderScript(); show(2);
+};
+$('back1').onclick = ()=> show(1);
+$('back2').onclick = ()=> show(2);
+$('addLine').onclick = ()=>{ scenes.push({spk:'N', text:''}); renderScript(); };
+$('regen').onclick = ()=>{
+  const t = $('storyText').value.trim();
+  if(t){ scenes = scriptFromStory(t); renderScript(); }
+  else { setStatus('s2status','<span class="warn">முதல் screen-ல கதை எழுதுங்க.</span>'); }
+};
+$('toVideo').onclick = ()=>{
+  if(!scenes.length){ setStatus('s2status','<span class="warn">வரி இல்ல.</span>'); return; }
+  show(3); drawIdle();
+  setStatus('s3status','வாய்ஸ் engine தயாராகுது… (முதல் தடவை மட்டும்)');
+  ensureEngine().then(()=> setStatus('s3status','தயார். "பதிவு செய்" tap பண்ணுங்க.')).catch(()=> setStatus('s3status','<span class="warn">வாய்ஸ் engine load ஆகல. Internet check பண்ணுங்க.</span>'));
+};
+
+/* ---------------- canvas rendering ---------------- */
+const W = 720, H = 1280, FPS = 25;
+const stage = $('stage');
+const sctx = stage.getContext('2d');
+const LEAD = 1.2, GAP = 0.35, TAIL = 1.4;
+
+function font(size, weight){ return `${weight||''} ${size}px KathaTamil, "Noto Sans Tamil", sans-serif`.trim(); }
+
+function wrap(ctx, text, maxW){
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = []; let cur = '';
+  for(const w of words){
+    const t = cur ? cur + ' ' + w : w;
+    if(ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; }
+    else cur = t;
+  }
+  if(cur) lines.push(cur);
+  return lines;
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+function drawBg(ctx, hue, t){
+  const g = ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0, `hsl(${hue},55%,16%)`);
+  g.addColorStop(1, `hsl(${(hue+40)%360},60%,8%)`);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  for(let i=0;i<3;i++){
+    const r = 220 + i*130 + Math.sin(t*0.7 + i)*26;
+    ctx.beginPath();
+    ctx.arc(W*(0.2+0.3*i) + Math.sin(t*0.4+i*2)*40, H*(0.25+0.22*i), r, 0, Math.PI*2);
+    ctx.fillStyle = `hsla(${(hue+i*30)%360},70%,55%,0.07)`;
+    ctx.fill();
+  }
+}
+
+function drawTitle(ctx, t){
+  drawBg(ctx, 265, t);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = font(34, '700');
+  ctx.fillText('கதா வீடியோ', W/2, 420);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(58, '700');
+  const lines = wrap(ctx, storyTitle, W-140);
+  let y = 560;
+  for(const l of lines){ ctx.fillText(l, W/2, y); y += 78; }
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.font = font(26);
+  ctx.fillText('Katha Video Maker', W/2, y + 40);
+  const p = Math.min(1, t/LEAD);
+  ctx.fillStyle = 'rgba(255,209,102,0.9)';
+  roundRect(ctx, W/2-90, H-220, 180*p, 6, 3); ctx.fill();
+}
+
+function drawEnd(ctx, t){
+  drawBg(ctx, 150, t);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(52, '700');
+  ctx.fillText('முடிஞ்சது', W/2, H/2 - 30);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = font(26);
+  ctx.fillText('Katha Video Maker', W/2, H/2 + 40);
+}
+
+function drawScene(ctx, s, local, dur){
+  const sp = SPEAKERS[s.spk] || SPEAKERS.N;
+  const hue = {N:265, A:210, B:330, O:38}[s.spk] || 265;
+  drawBg(ctx, hue, local);
+
+  // speaker chip
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.beginPath(); ctx.arc(112, 250, 56, 0, Math.PI*2);
+  ctx.fillStyle = sp.color; ctx.fill();
+  ctx.fillStyle = '#0b0e24'; ctx.font = font(48, '700'); ctx.textAlign = 'center';
+  ctx.fillText(sp.initial, 112, 254);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = font(42, '700');
+  ctx.fillText(sp.name, 192, 252);
+
+  // line text with word reveal
+  const size = s.text.length > 110 ? 44 : s.text.length > 70 ? 50 : 58;
+  ctx.font = font(size, '700');
+  const lines = wrap(ctx, s.text, W-130);
+  const lineH = size*1.45;
+  const total = lines.length*lineH;
+  let y = H/2 - total/2 + size;
+  const frac = dur > 0 ? Math.min(1, local/dur) : 1;
+  const wordsTotal = s.text.split(/\s+/).filter(Boolean).length;
+  let shown = Math.ceil(wordsTotal * Math.min(1, frac*1.15));
+  ctx.textAlign = 'center';
+  for(const line of lines){
+    const ws = line.split(' ');
+    const vis = ws.slice(0, Math.max(0, shown)).join(' ');
+    shown -= ws.length;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillText(line, W/2, y);
+    if(vis){ ctx.fillStyle = '#ffffff'; ctx.fillText(vis, W/2, y); }
+    y += lineH;
+  }
+
+  // progress
+  const prog = Math.min(1, Math.max(0, local/dur));
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  roundRect(ctx, 70, H-120, W-140, 10, 5); ctx.fill();
+  ctx.fillStyle = sp.color;
+  roundRect(ctx, 70, H-120, (W-140)*prog, 10, 5); ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.font = font(24); ctx.textAlign = 'center';
+  ctx.fillText('Katha Video Maker', W/2, H-70);
+}
+
+function drawIdle(){
+  const ctx = sctx;
+  if(!scenes.length){ drawTitle(ctx, 0); return; }
+  drawTitle(ctx, LEAD*0.9);
+}
+
+/* ---------------- timeline ---------------- */
+async function buildTimeline(progress){
+  const tl = [];
+  let t = LEAD;
+  for(let i=0;i<scenes.length;i++){
+    const s = scenes[i];
+    const text = (s.text||'').trim();
+    if(!text){ continue; }
+    progress(`<b>${i+1}/${scenes.length}</b> சத்தம் தயாராகுது…`);
+    const res = await synth(text, voiceFor(s.spk, text));
+    const dur = res.samples.length / res.rate;
+    tl.push({spk: s.spk, text, buf: res, start: t, dur});
+    t += dur + GAP;
+  }
+  return {lines: tl, total: t + TAIL};
+}
+
+/* ---------------- mime ---------------- */
+const MIME_LADDER = [
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4;codecs=avc1,opus',
+  'video/mp4;codecs=vp9,opus',
+  'video/mp4',
+  'video/webm;codecs=vp9,opus',
+  'video/webm;codecs=vp8,opus',
+  'video/webm'
+];
+function pickMime(){
+  for(const m of MIME_LADDER){
+    try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; }catch(e){}
+  }
+  return '';
+}
+
+/* ---------------- record ---------------- */
+$('record').onclick = async ()=>{
+  if(busy) return;
+  const textLines = scenes.filter(s=>s.text.trim());
+  if(!textLines.length){ setStatus('s3status','<span class="warn">Script-ல வரி இல்ல.</span>'); return; }
+  if(!window.MediaRecorder){ setStatus('s3status','<span class="warn">இந்த browser-ல வீடியோ பதிவு இல்ல. Chrome-ல திறங்க.</span>'); return; }
+  busy = true; $('record').disabled = true; $('resultCard').style.display='none';
+  let wakeLock = null;
+  try{ if(navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+  $('bar').classList.add('on'); $('bar').firstElementChild.style.width = '0%';
+  try{
+    if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    await actx.resume();
+    await ensureEngine();
+
+    const tl = await buildTimeline(html=>setStatus('s3status', html));
+    if(!tl.lines.length) throw new Error('வரி இல்ல');
+
+    const dest = actx.createMediaStreamDestination();
+    const vstream = stage.captureStream(FPS);
+    const stream = new MediaStream([...vstream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const mime = pickMime();
+    const rec = new MediaRecorder(stream, Object.assign(
+      {videoBitsPerSecond: 2_400_000, audioBitsPerSecond: 96_000},
+      mime ? {mimeType: mime} : {}
+    ));
+    const chunks = [];
+    rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+
+    const t0 = actx.currentTime + 0.45;
+    for(const l of tl.lines){
+      const src = actx.createBufferSource();
+      src.buffer = bufferOf(l.buf);
+      src.connect(dest);
+      src.connect(actx.destination);
+      src.start(t0 + l.start);
+    }
+
+    rec.start(500);
+    setStatus('s3status','<b>பதிவாகுது…</b> போனை அப்படியே வச்சிருங்க. சத்தம் கேட்கும்.');
+    const startedAt = performance.now();
+
+    await new Promise(resolve=>{
+      function frame(){
+        const t = actx.currentTime - t0;
+        const tt = Math.max(0, t);
+        if(tt < LEAD){ drawTitle(sctx, tt); }
+        else if(tt >= tl.total - TAIL){ drawEnd(sctx, tt - (tl.total - TAIL)); }
+        else {
+          const cur = tl.lines.find(l=> tt >= l.start && tt < l.start + l.dur + GAP) || tl.lines[tl.lines.length-1];
+          const local = Math.max(0, tt - cur.start);
+          drawScene(sctx, cur, local, cur.dur);
+        }
+        const pct = Math.min(100, (tt / tl.total) * 100);
+        $('bar').firstElementChild.style.width = pct.toFixed(1) + '%';
+        const secs = Math.round(tt);
+        setStatus('s3status', `<b>பதிவாகுது…</b> ${secs} / ${Math.round(tl.total)} வினாடி`);
+        if(tt >= tl.total){ resolve(); return; }
+        requestAnimationFrame(frame);
+      }
+      frame();
+    });
+
+    rec.stop();
+    await new Promise(r=>{ rec.onstop = r; });
+    vstream.getTracks().forEach(t=>t.stop());
+
+    const type = rec.mimeType || mime || 'video/mp4';
+    const blob = new Blob(chunks, {type});
+    if(!blob.size){ throw new Error('பதிவு காலியா வந்தது'); }
+    await finish(blob, type, tl.total);
+  }catch(e){
+    setStatus('s3status','<span class="warn">பிரச்சனை: ' + (e && e.message ? e.message : e) + '</span>');
+  }finally{
+    busy = false; $('record').disabled = false; $('bar').classList.remove('on');
+    if(wakeLock){ try{ await wakeLock.release(); }catch(e){} }
+  }
+};
+
+async function finish(blob, type, expected){
+  const isMp4 = /mp4/i.test(type);
+  const isH264 = /avc1/i.test(type);
+  const ext = isMp4 ? 'mp4' : 'webm';
+  const name = 'katha-video-' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'-') + '.' + ext;
+  lastBlob = blob; lastName = name; lastType = type;
+
+  const url = URL.createObjectURL(blob);
+  const player = $('player');
+  const note = $('typeNote');
+  const checkDur = ()=>{
+    const vd = player.duration;
+    if(!isFinite(vd) || vd < expected - 2.5){
+      note.style.display = 'block';
+      note.innerHTML = 'பதிவு முழுசா இல்லாம இருக்கலாம் (' + (isFinite(vd) ? vd.toFixed(1) : '?') + ' / ' + Math.round(expected) + ' வினாடி). "பதிவு செய்" மறுபடி tap பண்ணுங்க.';
+    }
+  };
+  player.addEventListener('loadedmetadata', checkDur);
+  player.src = url;
+  $('resultCard').style.display = 'block';
+  $('fName').textContent = name;
+  $('fSize').textContent = fmtSize(blob.size);
+  $('fDur').textContent = Math.round(expected) + ' வினாடி';
+  $('fType').textContent = isMp4 ? (isH264 ? 'MP4 (H.264)' : 'MP4') : 'WebM';
+  const a = $('dlLink'); a.href = url; a.download = name;
+
+  if(!isMp4){
+    note.style.display = 'block';
+    note.innerHTML = 'உங்க போனின் browser MP4 கொடுக்கல, WebM கிடைச்சது. WebM-ஐ Instagram ஏத்துக்காம இருக்கலாம். Chrome update பண்ணி மறுபடி try பண்ணுங்க.';
+  } else if(!isH264){
+    note.style.display = 'block';
+    note.innerHTML = 'MP4 கிடைச்சது ஆனா H.264 இல்ல. Instagram ஏத்துக்காம இருக்கலாம். Chrome-ல மறுபடி try பண்ணுங்க.';
+  } else {
+    note.style.display = 'none';
+  }
+
+  const shareBtn = $('shareBtn');
+  try{
+    const file = new File([blob], name, {type});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      shareBtn.style.display = 'block';
+      shareBtn.onclick = ()=> navigator.share({files:[file], title:'Katha Video'}).catch(()=>{});
+    } else shareBtn.style.display = 'none';
+  }catch(e){ shareBtn.style.display = 'none'; }
+
+  setStatus('s3status', '<span class="ok">முடிஞ்சது.</span> கீழே play பண்ணி பாருங்க, பிடிச்சா save பண்ணுங்க.');
+  player.play().catch(()=>{});
+}
+
+/* ---------------- preview (no recording) ---------------- */
+$('preview').onclick = async ()=>{
+  if(busy) return;
+  busy = true; $('preview').disabled = true;
+  try{
+    if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    await actx.resume();
+    await ensureEngine();
+    const tl = await buildTimeline(html=>setStatus('s3status', html));
+    const t0 = actx.currentTime + 0.3;
+    for(const l of tl.lines){
+      const src = actx.createBufferSource();
+      src.buffer = bufferOf(l.buf);
+      src.connect(actx.destination);
+      src.start(t0 + l.start);
+    }
+    await new Promise(resolve=>{
+      function frame(){
+        const tt = Math.max(0, actx.currentTime - t0);
+        if(tt < LEAD) drawTitle(sctx, tt);
+        else if(tt >= tl.total - TAIL) drawEnd(sctx, tt - (tl.total - TAIL));
+        else{
+          const cur = tl.lines.find(l=> tt >= l.start && tt < l.start + l.dur + GAP) || tl.lines[tl.lines.length-1];
+          drawScene(sctx, cur, Math.max(0, tt - cur.start), cur.dur);
+        }
+        if(tt >= tl.total){ resolve(); return; }
+        requestAnimationFrame(frame);
+      }
+      frame();
+    });
+    setStatus('s3status','முன்னோட்டம் முடிஞ்சது. பிடிச்சா "பதிவு செய்" tap பண்ணுங்க.');
+  }catch(e){
+    setStatus('s3status','<span class="warn">பிரச்சனை: ' + (e && e.message ? e.message : e) + '</span>');
+  }finally{ busy=false; $('preview').disabled=false; }
+};
+
+/* first paint */
+drawIdle();
+</script>
+</body>
+</html>
