@@ -64,6 +64,8 @@
   .kv b{color:var(--txt);font-weight:600}
   a.dl{display:block;text-align:center;text-decoration:none}
   .note{font-size:12px;color:var(--warn);line-height:1.5;margin-top:8px}
+  .modebtn{background:var(--card2);border:1px solid var(--line);color:var(--dim);font-size:14px;padding:10px 12px}
+  .modebtn.on{background:linear-gradient(135deg,#ffd166,#ff9f45);color:#221a00;border:none;font-weight:700}
 </style>
 </head>
 <body>
@@ -119,10 +121,15 @@
   <section id="step3" class="step">
     <div class="card">
       <h2>3. வீடியோ</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button id="modeChar" class="modebtn on">👤 சித்திரம்</button>
+        <button id="modeCard" class="modebtn">📝 Text card</button>
+      </div>
+      <button id="subBtn" class="modebtn" style="width:100%;margin-bottom:10px">Subtitle: OFF</button>
       <canvas id="stage" width="720" height="1280"></canvas>
       <div class="bar" id="bar"><i></i></div>
       <div class="status" id="s3status">தயார். "பதிவு செய்" tap பண்ணுங்க.</div>
-      <p class="hint" style="margin-top:10px">முதல் தடவை வாய்ஸ் engine ~7MB download ஆகும் (அப்புறம் cache-ல இருக்கும்). பதிவு நடக்கும்போது போன் screen-ஐ off பண்ணாதீங்க.</p>
+      <p class="hint" style="margin-top:10px">முதல் தடவை வாய்ஸ் engine ~22MB download ஆகும் (அப்புறம் cache-ல இருக்கும்). பதிவு நடக்கும்போது போன் screen-ஐ off பண்ணாதீங்க.</p>
       <button class="big" id="record" style="margin-top:10px">🎬 பதிவு செய்</button>
       <button class="big alt" id="preview" style="margin-top:8px">▶ முன்னோட்டம் (சத்தத்தோட)</button>
       <button class="back" id="back2">← Script-க்கு திரும்பு</button>
@@ -157,9 +164,10 @@ const SPEAKERS = {
   N: {key:'N', name:'கதை சொல்றவர்', initial:'க', color:'#7c5cff', voice:'ta',    pitch:38, speed:150},
   A: {key:'A', name:'அருள்',        initial:'அ', color:'#2ea3ff', voice:'ta+m3', pitch:60, speed:178},
   B: {key:'B', name:'மீனா',         initial:'மீ', color:'#ff5c8a', voice:'ta+f3', pitch:80, speed:186},
-  O: {key:'O', name:'பொருள்',       initial:'பொ', color:'#ffb02e', voice:'ta',    pitch:96, speed:215}
+  O: {key:'O', name:'பொருள்',       initial:'பொ', color:'#ffb02e', voice:'ta',    pitch:96, speed:215},
+  T: {key:'T', name:'தாத்தா',       initial:'தா', color:'#8d6e63', voice:'ta+m4', pitch:26, speed:138}
 };
-const SPEAKER_ORDER = ['N','A','B','O'];
+const SPEAKER_ORDER = ['N','A','B','T','O'];
 
 /* ---------------- templates ---------------- */
 const TEMPLATES = [
@@ -215,6 +223,16 @@ const TEMPLATES = [
      ['B','சரி, ஐந்து மணிக்கு பாக்கலாம்.'],
      ['N','மேட்ச் ஜெயிச்சாங்க. அடுத்த வாரமும் ஆடலாம்னு முடிவு பண்ணாங்க.']
    ]},
+  {id:'thatha', emoji:'👴', title:'தாத்தா சொன்னது', tag:'thatha',
+   lines:[
+     ['N','மாலை நேரம். தாத்தா வாசல்ல உக்காந்து டீ குடிச்சிட்டு இருந்தாரு.'],
+     ['T','டே, இங்க வா. இன்னிக்கு ஒரு விஷயம் சொல்றேன்.'],
+     ['A','சொல்லுங்க தாத்தா, கேக்கிறேன்.'],
+     ['T','நாளைக்கு ஜெயித்துக்கிழமை. எந்த வேலையையும் நாளைக்கு தள்ளி போடாதே.'],
+     ['A','சரி தாத்தா. நான் இன்னிக்கே முடிச்சிடுறேன்.'],
+     ['T','நல்லா இரு. தண்ணி குடிச்சிட்டு போ.'],
+     ['N','தாத்தா சொன்னது நெஜம்தான். தள்ளி போட்ட வேலை எப்பவும் முடியாது.']
+   ]},
   {id:'auto', emoji:'🛺', title:'ஆட்டோ', tag:'travel',
    lines:[
      ['N','காலைல எட்டு மணி. ஆபீஸ் போக ஆட்டோ பிடிக்கணும்.'],
@@ -230,6 +248,8 @@ const TEMPLATES = [
 
 /* ---------------- state ---------------- */
 let scenes = [];          // {spk, text}
+let videoMode = 'character';   // 'character' | 'card'
+let showSub = false;
 let storyTitle = 'என் கதை';
 let actx = null;          // AudioContext (created on user gesture)
 let engineMod = null, enginePromise = null;
@@ -353,7 +373,23 @@ function updateEstimate(){
   $('lineCount').textContent = scenes.length;
 }
 
-/* ---------------- engine ---------------- */
+/* ---------------- voice engines ---------------- */
+/* Piper (neural VITS, runs on the phone in WebAssembly) is the voice.
+   eSpeak stays as the offline fallback if the model cannot load.        */
+const PIPER_CFG = {"audio":{"sample_rate":22050,"quality":"medium"},"espeak":{"voice":"ta"},"inference":{"noise_scale":0.5,"length_scale":1.0,"noise_w":0.333},"num_speakers":40,"phoneme_id_map":{"_":[0],"^":[1],"$":[2]," ":[3],"!":[4],"'":[5],"(":[6],")":[7],",":[8],"-":[9],".":[10],":":[11],";":[12],"?":[13],"a":[14],"b":[15],"c":[16],"d":[17],"e":[18],"f":[19],"h":[20],"i":[21],"j":[22],"k":[23],"l":[24],"m":[25],"n":[26],"o":[27],"p":[28],"q":[29],"r":[30],"s":[31],"t":[32],"u":[33],"v":[34],"w":[35],"x":[36],"y":[37],"z":[38],"æ":[39],"ç":[40],"ð":[41],"ø":[42],"ħ":[43],"ŋ":[44],"œ":[45],"ǀ":[46],"ǁ":[47],"ǂ":[48],"ǃ":[49],"ɐ":[50],"ɑ":[51],"ɒ":[52],"ɓ":[53],"ɔ":[54],"ɕ":[55],"ɖ":[56],"ɗ":[57],"ɘ":[58],"ə":[59],"ɚ":[60],"ɛ":[61],"ɜ":[62],"ɞ":[63],"ɟ":[64],"ɠ":[65],"ɡ":[66],"ɢ":[67],"ɣ":[68],"ɤ":[69],"ɥ":[70],"ɦ":[71],"ɧ":[72],"ɨ":[73],"ɪ":[74],"ɫ":[75],"ɬ":[76],"ɭ":[77],"ɮ":[78],"ɯ":[79],"ɰ":[80],"ɱ":[81],"ɲ":[82],"ɳ":[83],"ɴ":[84],"ɵ":[85],"ɶ":[86],"ɸ":[87],"ɹ":[88],"ɺ":[89],"ɻ":[90],"ɽ":[91],"ɾ":[92],"ʀ":[93],"ʁ":[94],"ʂ":[95],"ʃ":[96],"ʄ":[97],"ʈ":[98],"ʉ":[99],"ʊ":[100],"ʋ":[101],"ʌ":[102],"ʍ":[103],"ʎ":[104],"ʏ":[105],"ʐ":[106],"ʑ":[107],"ʒ":[108],"ʔ":[109],"ʕ":[110],"ʘ":[111],"ʙ":[112],"ʛ":[113],"ʜ":[114],"ʝ":[115],"ʟ":[116],"ʡ":[117],"ʢ":[118],"ʲ":[119],"ˈ":[120],"ˌ":[121],"ː":[122],"ˑ":[123],"˞":[124],"β":[125],"θ":[126],"χ":[127],"ᵻ":[128],"ⱱ":[129],"0":[130],"1":[131],"2":[132],"3":[133],"4":[134],"5":[135],"6":[136],"7":[137],"8":[138],"9":[139],"̧":[140],"̃":[141],"̪":[142],"̯":[143],"̩":[144],"ʰ":[145],"ˤ":[146],"ε":[147],"↓":[148],"#":[149],"\"":[150],"↑":[151],"̺":[152],"̻":[153],"g":[154],"ʦ":[155],"X":[156],"̝":[157],"̊":[158],"ɝ":[159],"ʷ":[160],"aɪ":[161],"aʊ":[162],"ɔɪ":[163],"eɪ":[164],"oʊ":[165]},"speaker_id_map":{"taf_04125":0,"taf_05572":1,"taf_03219":2,"taf_06478":3,"taf_03822":4,"taf_04696":5,"taf_02916":6,"taf_02330":7,"taf_08213":8,"taf_09705":9,"taf_00008":10,"taf_02042":11,"taf_07049":12,"taf_07352":13,"taf_07894":14,"taf_02027":15,"taf_02345":16,"taf_06958":17,"taf_07910":18,"taf_01484":19,"taf_09689":20,"taf_06796":21,"taf_07367":22,"tag_09162":23,"tag_01469":24,"tag_03777":25,"tag_01181":26,"tag_08228":27,"tag_01818":28,"tag_01424":29,"tag_09674":30,"tag_07925":31,"tag_05935":32,"tag_03762":33,"tag_03191":34,"tag_05632":35,"tag_03837":36,"tag_00929":37,"tag_08288":38,"tag_06418":39}};
+const PIPER_ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+const PIPER_MODEL_LOCAL = './ta_int8.onnx';
+const PIPER_MODEL_REMOTE = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/ta/ta_IN/google/medium/ta_IN-google-medium.onnx';
+const VOICE_PROFILE = {
+  N: {sid:30, rate:1.00, pitch:0.98},
+  A: {sid:25, rate:1.04, pitch:1.00},
+  B: {sid:8,  rate:1.00, pitch:1.03},
+  T: {sid:39, rate:0.90, pitch:0.96},
+  O: {sid:15, rate:1.12, pitch:1.16}
+};
+let piperSession=null, piperPromise=null, piperFailed=false, ortLib=null;
+let voiceEngineName = 'neural';
+
 async function ensureEngine(){
   if(engineMod) return engineMod;
   if(enginePromise) return enginePromise;
@@ -382,26 +418,123 @@ function parseWav(u8){
   return {samples: out, rate};
 }
 
-function voiceFor(spk, text){
-  const sp = SPEAKERS[spk] || SPEAKERS.N;
-  const lang = TAMIL.test(text) ? sp.voice : 'en-us';
-  return {voice: lang, pitch: sp.pitch, speed: sp.speed};
+async function loadOrt(){
+  if(window.ort) return window.ort;
+  await new Promise((res,rej)=>{
+    const sc=document.createElement('script');
+    sc.src=PIPER_ORT+'ort.wasm.min.js';
+    sc.onload=res; sc.onerror=()=>rej(new Error('runtime load failed'));
+    document.head.appendChild(sc);
+  });
+  ortLib = window.ort;
+  ortLib.env.wasm.wasmPaths = PIPER_ORT;
+  ortLib.env.wasm.numThreads = 1;
+  return ortLib;
 }
 
-async function synth(text, opts){
-  const key = opts.voice + '|' + opts.pitch + '|' + opts.speed + '|' + text;
-  if(audioCache.has(key)) return audioCache.get(key);
-  const ES = await ensureEngine();
-  const args = ['-v', opts.voice, '-p', String(opts.pitch), '-s', String(opts.speed), '-a','170', '-w','o.wav', ' ' + text];
-  let inst;
-  try{
-    inst = await ES({arguments: args, locateFile: f => ENGINE_URL + f});
-  }catch(e){
-    args[1] = opts.voice.split('+')[0];
-    inst = await ES({arguments: args, locateFile: f => ENGINE_URL + f});
+async function ensurePiper(onStatus){
+  if(piperSession) return piperSession;
+  if(piperPromise) return piperPromise;
+  piperPromise = (async()=>{
+    const ort = await loadOrt();
+    let lastErr = null;
+    for(const url of [PIPER_MODEL_LOCAL, PIPER_MODEL_REMOTE]){
+      try{
+        onStatus && onStatus('வாய்ஸ் model download ஆகுது… (22MB, முதல் தடவை மட்டும்)');
+        const r = await fetch(url);
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const total = +(r.headers.get('content-length')||0);
+        const reader = r.body.getReader();
+        const chunks=[]; let got=0;
+        while(true){
+          const {done,value} = await reader.read();
+          if(done) break;
+          chunks.push(value); got += value.length;
+          if(total) onStatus && onStatus('வாய்ஸ் model download: <b>'+Math.round(got/total*100)+'%</b>');
+        }
+        const buf = new Uint8Array(got); let o=0;
+        for(const c of chunks){ buf.set(c,o); o+=c.length; }
+        onStatus && onStatus('வாய்ஸ் engine தயாராகுது…');
+        piperSession = await ort.InferenceSession.create(buf, {executionProviders:['wasm']});
+        return piperSession;
+      }catch(e){ lastErr = e; piperSession = null; }
+    }
+    throw lastErr || new Error('model unavailable');
+  })();
+  piperPromise.catch(()=>{ piperPromise=null; piperFailed=true; voiceEngineName='robotic'; });
+  return piperPromise;
+}
+
+function piperIds(ipa){
+  const map = PIPER_CFG.phoneme_id_map;
+  const ids=[1];
+  for(const ch of Array.from(ipa)){
+    const m = map[ch];
+    if(!m) continue;
+    ids.push(m[0], 0);
   }
+  ids.push(2);
+  return ids;
+}
+
+function resampleAudio(x, factor){
+  if(factor===1) return x;
+  const n = Math.floor(x.length/factor);
+  const out = new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const p = i*factor, i0=Math.floor(p), i1=Math.min(x.length-1,i0+1), f=p-i0;
+    out[i]=x[i0]*(1-f)+x[i1]*f;
+  }
+  return out;
+}
+
+async function phonemesOf(text){
+  const ES = await ensureEngine();
+  const inst = await ES({arguments:['-v','ta','-q','--ipa=3','--phonout','ph.txt',' '+text], locateFile:f=>ENGINE_URL+f});
+  return inst.FS.readFile('ph.txt',{encoding:'utf8'});
+}
+
+async function piperSynth(text, spk, onStatus){
+  const session = await ensurePiper(onStatus);
+  const ort = ortLib;
+  const ipa = await phonemesOf(text);
+  const ids = piperIds(ipa);
+  if(ids.length < 4) throw new Error('no phonemes');
+  const prof = VOICE_PROFILE[spk] || VOICE_PROFILE.N;
+  const feeds = {
+    input: new ort.Tensor('int64', BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
+    input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
+    scales: new ort.Tensor('float32', Float32Array.from([0.5, 1/prof.rate, 0.333]), [3])
+  };
+  if(PIPER_CFG.num_speakers > 1) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(prof.sid)]), [1]);
+  const out = await session.run(feeds);
+  const key = session.outputNames[0];
+  let audio = out[key].data;
+  if(prof.pitch !== 1) audio = resampleAudio(audio, prof.pitch);
+  return {samples: audio, rate: PIPER_CFG.audio.sample_rate};
+}
+
+async function espeakSynth(text, spk){
+  const ES = await ensureEngine();
+  const sp = SPEAKERS[spk] || SPEAKERS.N;
+  const lang = TAMIL.test(text) ? sp.voice : 'en-us';
+  const args = ['-v', lang, '-p', String(sp.pitch), '-s', String(sp.speed), '-a','170', '-w','o.wav', ' ' + text];
+  let inst;
+  try{ inst = await ES({arguments:args, locateFile:f=>ENGINE_URL+f}); }
+  catch(e){ args[1]=lang.split('+')[0]; inst = await ES({arguments:args, locateFile:f=>ENGINE_URL+f}); }
   const wav = inst.FS.readFile('o.wav');
-  const res = parseWav(new Uint8Array(wav));
+  return parseWav(new Uint8Array(wav));
+}
+
+async function synth(text, spk, onStatus){
+  const key = spk+'|'+text+'|'+voiceEngineName;
+  if(audioCache.has(key)) return audioCache.get(key);
+  let res;
+  if(!piperFailed){
+    try{ res = await piperSynth(text, spk, onStatus); }
+    catch(e){ piperFailed = true; voiceEngineName='robotic'; }
+  }
+  if(!res) res = await espeakSynth(text, spk);
   audioCache.set(key, res);
   return res;
 }
@@ -420,7 +553,7 @@ async function playLine(i, btn){
   try{
     if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
     await actx.resume();
-    const res = await synth(s.text.trim(), voiceFor(s.spk, s.text));
+    const res = await synth(s.text.trim(), s.spk);
     const src = actx.createBufferSource();
     src.buffer = bufferOf(res);
     src.connect(actx.destination);
@@ -454,8 +587,373 @@ $('toVideo').onclick = ()=>{
   if(!scenes.length){ setStatus('s2status','<span class="warn">வரி இல்ல.</span>'); return; }
   show(3); drawIdle();
   setStatus('s3status','வாய்ஸ் engine தயாராகுது… (முதல் தடவை மட்டும்)');
-  ensureEngine().then(()=> setStatus('s3status','தயார். "பதிவு செய்" tap பண்ணுங்க.')).catch(()=> setStatus('s3status','<span class="warn">வாய்ஸ் engine load ஆகல. Internet check பண்ணுங்க.</span>'));
+  ensurePiper(msg=>setStatus('s3status',msg))
+    .then(()=> setStatus('s3status','தயார். "பதிவு செய்" tap பண்ணுங்க. (Neural voice)'))
+    .catch(()=> setStatus('s3status','<span class="warn">Neural voice load ஆகல — eSpeak voice use ஆகும்.</span>'));
 };
+
+/* ================= drawn characters (canvas paths, no images) ================= */
+const INK = '#241a12';
+const INKW = 7;
+
+function rrPath(ctx,x,y,w,h,r){
+  ctx.beginPath(); ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function ell(ctx,cx,cy,rx,ry){ ctx.beginPath(); ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); }
+function paint(ctx,fill,lw){ if(fill){ctx.fillStyle=fill;ctx.fill();} ctx.lineWidth=lw||INKW; ctx.strokeStyle=INK; ctx.lineJoin='round'; ctx.stroke(); }
+
+function drawRoom(ctx,t){
+  const W=720,H=1280;
+  const g=ctx.createLinearGradient(0,0,0,1000);
+  g.addColorStop(0,'#f2dcb2'); g.addColorStop(1,'#e3c396');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,1000);
+  ctx.fillStyle='#8b5a2b';
+  for(const x of [26,192,360,528,698]) ctx.fillRect(x-19,0,38,196);
+  ctx.fillRect(0,186,W,26);
+  ctx.fillStyle='#6b421d'; ctx.fillRect(0,212,W,7);
+  ctx.fillStyle='#cf9a60'; ctx.fillRect(0,1000,W,H-1000);
+  ctx.fillStyle='#a97240'; ctx.fillRect(0,992,W,12);
+  ctx.strokeStyle='rgba(150,100,50,.30)'; ctx.lineWidth=4;
+  for(let i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(0,1000+i*70); ctx.lineTo(W,1000+i*70+10); ctx.stroke(); }
+  // window
+  const wx=40,wy=300,ww=190,wh=226;
+  ctx.fillStyle='#8b5a2b'; ctx.fillRect(wx-16,wy-16,ww+32,wh+32);
+  ctx.save(); ctx.beginPath(); ctx.rect(wx,wy,ww,wh); ctx.clip();
+  ctx.fillStyle='#bfe0f4'; ctx.fillRect(wx,wy,ww,wh);
+  ctx.fillStyle='#93c46b'; ctx.fillRect(wx,wy+wh*0.6,ww,wh*0.4);
+  ctx.restore();
+  ctx.fillStyle='#7a4a22';
+  for(let i=0;i<4;i++) ctx.fillRect(wx+ww*(i+0.5)/4-6,wy,12,wh);
+  ctx.strokeStyle='#6b421d'; ctx.lineWidth=8; ctx.strokeRect(wx,wy,ww,wh);
+  // calendar
+  const cx=512,cy=250,cw=124,ch=150;
+  ctx.fillStyle='#ffffff'; ctx.fillRect(cx,cy,cw,ch);
+  ctx.strokeStyle='#c0392b'; ctx.lineWidth=6; ctx.strokeRect(cx,cy,cw,ch);
+  ctx.fillStyle='#c0392b'; ctx.fillRect(cx,cy,cw,34);
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='#ffffff'; ctx.font='18px KathaTamil, sans-serif'; ctx.fillText('தமிழ்', cx+cw/2, cy+18);
+  ctx.fillStyle='#2b2b2b'; ctx.font='bold 62px KathaTamil, sans-serif'; ctx.fillText('14', cx+cw/2, cy+96);
+  ctx.fillStyle='#c0392b'; ctx.font='17px KathaTamil, sans-serif'; ctx.fillText('திங்கள்', cx+cw/2, cy+134);
+  // table + tumbler
+  const tx=612, ty=1002;
+  ctx.fillStyle='#8b5a2b'; rrPath(ctx,tx-72,ty-92,144,16,8); ctx.fill();
+  ctx.fillStyle='#7a4a22'; ctx.fillRect(tx-58,ty-76,12,76); ctx.fillRect(tx+46,ty-76,12,76);
+  ctx.fillStyle='#d9dee4'; rrPath(ctx,tx-17,ty-146,34,50,7); ctx.fill();
+  ctx.strokeStyle='#8d949c'; ctx.lineWidth=3; ctx.stroke();
+  ctx.fillStyle='#c9cfd6'; ctx.fillRect(tx-17,ty-146,34,10);
+  ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=5; ctx.lineCap='round';
+  for(let k=0;k<2;k++){
+    const ph = t*1.6 + k*1.7;
+    ctx.beginPath();
+    for(let i=0;i<=14;i++){
+      const y = ty-152 - i*7;
+      const x = tx + Math.sin(ph + i*0.55 + k*2)*7;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.globalAlpha = 0.55 - k*0.15; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+
+/* --- one seated person, built from paths --- */
+function drawPerson(ctx, P, t, talking, popIn){
+  const cx=360, floor=1150;
+  const bob = Math.sin(t*1.7)*2.5;
+  const s = popIn===undefined ? 1 : (0.96 + 0.04*Math.min(1,popIn*4));
+
+  ctx.save();
+  ctx.translate(cx, floor); ctx.scale(s,s); ctx.translate(-cx, -floor + bob);
+
+  // ---------- mat ----------
+  ctx.fillStyle='#c8a06a';
+  ell(ctx,360,1128,300,54); ctx.fill();
+  ctx.strokeStyle='rgba(120,80,40,.35)'; ctx.lineWidth=4; ctx.stroke();
+
+  // ---------- lap / vesti ----------
+  ctx.beginPath();
+  ctx.moveTo(138,1118);
+  ctx.bezierCurveTo(128,1032, 168,972, 236,952);
+  ctx.quadraticCurveTo(300,936, 360,972);
+  ctx.quadraticCurveTo(420,936, 484,952);
+  ctx.bezierCurveTo(552,972, 592,1032, 582,1118);
+  ctx.bezierCurveTo(470,1152, 250,1152, 138,1118);
+  ctx.closePath();
+  paint(ctx, P.vesti);
+  // knee highlights
+  ctx.strokeStyle='rgba(0,0,0,.13)'; ctx.lineWidth=5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(196,1010); ctx.quadraticCurveTo(220,1070, 250,1104); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(524,1010); ctx.quadraticCurveTo(500,1070, 470,1104); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(360,978); ctx.lineTo(360,1120); ctx.stroke();
+  // hem border
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(138,1118);
+  ctx.bezierCurveTo(250,1152, 470,1152, 582,1118);
+  ctx.bezierCurveTo(470,1136, 250,1136, 138,1118);
+  ctx.closePath();
+  ctx.fillStyle = P.border; ctx.fill(); ctx.restore();
+  // crossed feet
+  ctx.save();
+  ctx.translate(330,1102); ctx.rotate(-0.12);
+  ctx.beginPath(); ctx.moveTo(-52,0); ctx.quadraticCurveTo(-40,-26, 0,-24);
+  ctx.quadraticCurveTo(46,-22, 54,0); ctx.quadraticCurveTo(46,20, 0,20);
+  ctx.quadraticCurveTo(-42,20, -52,0); ctx.closePath();
+  paint(ctx, P.skin); ctx.restore();
+  ctx.save();
+  ctx.translate(396,1110); ctx.rotate(0.14);
+  ctx.beginPath(); ctx.moveTo(-52,0); ctx.quadraticCurveTo(-40,-26, 0,-24);
+  ctx.quadraticCurveTo(46,-22, 54,0); ctx.quadraticCurveTo(46,20, 0,20);
+  ctx.quadraticCurveTo(-42,20, -52,0); ctx.closePath();
+  paint(ctx, P.skin); ctx.restore();
+
+  // ---------- torso ----------
+  const shoulderY = 726, hipY = 992;
+  ctx.beginPath();
+  ctx.moveTo(238,shoulderY+18);
+  ctx.bezierCurveTo(214,830, 224,930, 268,hipY);
+  ctx.lineTo(452,hipY);
+  ctx.bezierCurveTo(496,930, 506,830, 482,shoulderY+18);
+  ctx.bezierCurveTo(410,700, 310,700, 238,shoulderY+18);
+  ctx.closePath();
+  paint(ctx, P.garment);
+
+  if(P.saree){
+    ctx.beginPath();
+    ctx.moveTo(300,716);
+    ctx.bezierCurveTo(330,830, 372,900, 430,952);
+    ctx.lineTo(462,930);
+    ctx.bezierCurveTo(404,880, 360,812, 338,712);
+    ctx.closePath();
+    paint(ctx, P.pallu);
+    ctx.beginPath();
+    ctx.moveTo(304,720); ctx.bezierCurveTo(332,832, 374,900, 428,948);
+    ctx.lineWidth=10; ctx.strokeStyle=P.gold; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(322,712); ctx.quadraticCurveTo(360,772, 398,712);
+    ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(330,708); ctx.lineTo(360,752); ctx.lineTo(390,708);
+    ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
+    ctx.fillStyle='rgba(0,0,0,.18)';
+    for(let i=0;i<3;i++){ ell(ctx,360,800+i*48,5,5); ctx.fill(); }
+  }
+
+  // shoulder cloth (thundu) — folded over the left shoulder
+  if(P.thundu){
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(286,712);
+    ctx.bezierCurveTo(266,800, 286,900, 322,968);
+    ctx.lineTo(372,952);
+    ctx.bezierCurveTo(336,880, 318,796, 340,708);
+    ctx.closePath();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle='#f4f2ec'; ctx.fillRect(240,690,180,320);
+    ctx.fillStyle='#c0392b';
+    for(let i=0;i<8;i++) ctx.fillRect(248+i*24, 690, 11, 320);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(286,712);
+    ctx.bezierCurveTo(266,800, 286,900, 322,968);
+    ctx.lineTo(372,952);
+    ctx.bezierCurveTo(336,880, 318,796, 340,708);
+    ctx.closePath();
+    ctx.lineWidth=INKW; ctx.strokeStyle=INK; ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- arms (hands rest on knees) ----------
+  const g = talking ? Math.sin(t*2.4)*4 : 0;
+  function arm(sx,sy,ex,ey,hx,hy){
+    ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.quadraticCurveTo(sx-22,sy+84, ex,ey);
+    ctx.lineWidth=50; ctx.strokeStyle=INK; ctx.stroke();
+    ctx.lineWidth=38; ctx.strokeStyle=P.sleeve||P.garment; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(hx,hy);
+    ctx.lineWidth=42; ctx.strokeStyle=INK; ctx.stroke();
+    ctx.lineWidth=31; ctx.strokeStyle=P.skin; ctx.stroke();
+    ctx.save();
+    ctx.translate(hx,hy); ctx.rotate(hx<360 ? 0.12 : -0.12);
+    ell(ctx,0,0,36,30); paint(ctx,P.skin);
+    ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(-6,10); ctx.lineTo(-6,-14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8,10); ctx.lineTo(8,-14); ctx.stroke();
+    ctx.restore();
+  }
+  arm(252,752, 210,900, 206+g,1028);
+  arm(468,752, 510,900, 514-g,1028);
+
+  // ---------- neck + head ----------
+  ctx.save();
+  const nod = talking ? Math.sin(t*3.1)*0.014 : Math.sin(t*1.3)*0.006;
+  ctx.translate(360,660); ctx.rotate(nod); ctx.translate(-360,-660);
+
+  ctx.beginPath(); ctx.moveTo(334,636); ctx.lineTo(334,700);
+  ctx.quadraticCurveTo(360,716, 386,700); ctx.lineTo(386,636); ctx.closePath();
+  paint(ctx, P.skin);
+
+  // head
+  ctx.beginPath();
+  ctx.moveTo(360,452);
+  ctx.bezierCurveTo(420,456, 456,504, 456,566);
+  ctx.bezierCurveTo(456,616, 436,650, 402,664);
+  ctx.quadraticCurveTo(360,684, 316,664);
+  ctx.bezierCurveTo(284,650, 264,616, 264,566);
+  ctx.bezierCurveTo(264,504, 300,456, 360,452);
+  ctx.closePath();
+  paint(ctx, P.skin);
+  ell(ctx,264,578,16,24); paint(ctx,P.skin);
+  ell(ctx,456,578,16,24); paint(ctx,P.skin);
+
+  // hair
+  if(P.hair==='bald'){
+    ctx.fillStyle='#a8a8a8';
+    ell(ctx,268,540,17,12); ctx.fill();
+    ell(ctx,452,540,17,12); ctx.fill();
+    ctx.strokeStyle='#a8a8a8'; ctx.lineWidth=6; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(322,470); ctx.quadraticCurveTo(360,456,398,470); ctx.stroke();
+  } else if(P.hair==='short'){
+    ctx.beginPath();
+    ctx.moveTo(258,566);
+    ctx.bezierCurveTo(250,478, 300,440, 360,440);
+    ctx.bezierCurveTo(420,440, 470,478, 462,566);
+    ctx.bezierCurveTo(452,510, 420,486, 360,486);
+    ctx.bezierCurveTo(300,486, 268,510, 258,566);
+    ctx.closePath();
+    paint(ctx,'#241a12');
+  } else if(P.hair==='bun'){
+    ell(ctx,360,452,60,44); paint(ctx,'#241a12');
+    ctx.beginPath();
+    ctx.moveTo(258,566);
+    ctx.bezierCurveTo(250,470, 300,438, 360,438);
+    ctx.bezierCurveTo(420,438, 470,470, 462,566);
+    ctx.bezierCurveTo(452,512, 420,488, 360,488);
+    ctx.bezierCurveTo(300,488, 268,512, 258,566);
+    ctx.closePath();
+    paint(ctx,'#241a12');
+    ctx.fillStyle='#f4f4f4';
+    for(let i=0;i<7;i++){ const a=Math.PI*(1.05+ i*0.13); ell(ctx,360+Math.cos(a)*58, 452+Math.sin(a)*44, 7,7); ctx.fill(); }
+  }
+
+  // face
+  const blink = (t % 4.3) > 4.2 ? 0.1 : 1;
+  const brow = talking ? Math.sin(t*2.2)*3 : 0;
+  ctx.strokeStyle='#2a1c12'; ctx.lineWidth=9; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(300,538+brow); ctx.quadraticCurveTo(326,524+brow, 352,538+brow); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(368,538+brow); ctx.quadraticCurveTo(394,524+brow, 420,538+brow); ctx.stroke();
+  ell(ctx,322,572,22,17*blink); paint(ctx,'#ffffff',5);
+  ell(ctx,398,572,22,17*blink); paint(ctx,'#ffffff',5);
+  if(blink>0.5){
+    ctx.fillStyle='#241a12';
+    ell(ctx,325,574,9,9); ctx.fill();
+    ell(ctx,401,574,9,9); ctx.fill();
+  }
+  // nose
+  ctx.strokeStyle=INK; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.moveTo(358,584); ctx.quadraticCurveTo(348,616, 364,622); ctx.stroke();
+  // mouth
+  const m = talking ? (0.2 + 0.8*Math.abs(Math.sin(t*10.5)*Math.sin(t*4.1))) : 0;
+  if(m > 0.07){
+    const h = 5 + 26*m;
+    ctx.beginPath(); ctx.ellipse(360, 646, 28, h, 0, 0, Math.PI*2);
+    paint(ctx,'#5e1f1a',4);
+    ctx.fillStyle='#ffffff'; ctx.fillRect(340, 646-h+2, 40, 5);
+    ctx.beginPath(); ctx.ellipse(360, 650+h*0.45, 14, 4+7*m, 0, 0, Math.PI*2);
+    ctx.fillStyle='#c9564a'; ctx.fill();
+  } else {
+    ctx.strokeStyle=INK; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(338,642); ctx.quadraticCurveTo(360,652, 382,642); ctx.stroke();
+  }
+  // moustache
+  if(P.moustache){
+    ctx.fillStyle=P.moustache;
+    ctx.beginPath();
+    ctx.moveTo(360,622);
+    ctx.quadraticCurveTo(326,606, 304,624);
+    ctx.quadraticCurveTo(330,642, 360,630);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(360,622);
+    ctx.quadraticCurveTo(394,606, 416,624);
+    ctx.quadraticCurveTo(390,642, 360,630);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle=INK; ctx.lineWidth=3; ctx.stroke();
+  }
+  if(P.pottu){ ctx.fillStyle='#c0392b'; ell(ctx,360,506,8,11); ctx.fill(); }
+  if(P.earrings){ ctx.fillStyle='#e8b923'; ell(ctx,258,606,9,14); ctx.fill(); ell(ctx,462,606,9,14); ctx.fill(); }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+const CHAR_STYLE = {
+  T: {skin:'#9c6239', garment:'#f7f5ef', sleeve:'#f7f5ef', vesti:'#f7f5ef', border:'#2e7d32',
+      hair:'bald', moustache:'#7d7d7d', thundu:true, saree:false},
+  A: {skin:'#b0794c', garment:'#5aa9d6', sleeve:'#5aa9d6', vesti:'#f4f2ec', border:'#2a6f9e',
+      hair:'short', moustache:null, thundu:false, saree:false},
+  B: {skin:'#b8814f', garment:'#1f7a4d', sleeve:'#1f7a4d', vesti:'#1f7a4d', border:'#e8b923',
+      hair:'bun', moustache:null, thundu:false, saree:true, pallu:'#c0392b', gold:'#e8b923', pottu:true, earrings:true}
+};
+
+function drawCardPanel(ctx, title, sub, icon, t){
+  const W=720,H=1280;
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#1a2050'); g.addColorStop(1,'#0c1030');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  const r = 120 + Math.sin(t*1.2)*8;
+  ctx.beginPath(); ctx.arc(W/2, 420, r, 0, Math.PI*2);
+  ctx.fillStyle='rgba(255,209,102,.10)'; ctx.fill();
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='#ffd166'; ctx.font='120px sans-serif'; ctx.fillText(icon, W/2, 420);
+  ctx.fillStyle='#ffffff'; ctx.font='bold 46px KathaTamil, sans-serif';
+  ctx.fillText(title, W/2, 600);
+  if(sub){
+    ctx.fillStyle='rgba(255,255,255,.75)'; ctx.font='40px KathaTamil, sans-serif';
+    const lines = wrap(ctx, sub, W-140);
+    let y = 700;
+    for(const l of lines){ ctx.fillText(l, W/2, y); y += 60; }
+  }
+}
+
+function drawCharacterScene(ctx, s, local, dur, opts){
+  const spk = s.spk;
+  const t = local;
+  const talking = local < dur;
+  if(spk === 'N' || spk === 'O'){
+    drawCardPanel(ctx, SPEAKERS[spk].name, opts.subtitle ? s.text : '', spk==='N' ? '🎙' : '🔔', t);
+    return;
+  }
+  drawRoom(ctx, t);
+  const st = CHAR_STYLE[spk] || CHAR_STYLE.A;
+  drawPerson(ctx, st, t, talking, local);
+  if(opts.subtitle) drawSubtitle(ctx, s.text);
+}
+
+function drawSubtitle(ctx, text){
+  const W=720, H=1280;
+  ctx.font = '38px KathaTamil, sans-serif';
+  const lines = wrap(ctx, text, W-120);
+  const lineH = 52;
+  const boxH = lines.length*lineH + 34;
+  const y0 = H - 120 - boxH;
+  ctx.fillStyle='rgba(10,10,20,.62)';
+  rrPath(ctx, 50, y0, W-100, boxH, 18); ctx.fill();
+  ctx.fillStyle='#ffffff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  let y = y0 + 30 + lineH/2;
+  for(const l of lines){ ctx.fillText(l, W/2, y); y += lineH; }
+}
+
+/* ---------------- view mode ---------------- */
+function syncModeBtns(){
+  $('modeChar').classList.toggle('on', videoMode==='character');
+  $('modeCard').classList.toggle('on', videoMode==='card');
+  $('subBtn').textContent = 'Subtitle: ' + (showSub ? 'ON' : 'OFF');
+  $('subBtn').classList.toggle('on', showSub);
+}
+$('modeChar').onclick = ()=>{ videoMode='character'; syncModeBtns(); drawIdle(); };
+$('modeCard').onclick = ()=>{ videoMode='card'; syncModeBtns(); drawIdle(); };
+$('subBtn').onclick = ()=>{ showSub=!showSub; syncModeBtns(); drawIdle(); };
+syncModeBtns();
 
 /* ---------------- canvas rendering ---------------- */
 const W = 720, H = 1280, FPS = 25;
@@ -576,8 +1074,18 @@ function drawScene(ctx, s, local, dur){
 
 function drawIdle(){
   const ctx = sctx;
+  const s = scenes.find(x=>x.text && x.text.trim());
+  if(videoMode==='character' && s){
+    drawCharacterScene(ctx, s, 1.1, 2.0, {subtitle: showSub});
+    return;
+  }
   if(!scenes.length){ drawTitle(ctx, 0); return; }
   drawTitle(ctx, LEAD*0.9);
+}
+
+function paintLine(ctx, line, local){
+  if(videoMode==='character') drawCharacterScene(ctx, line, local, line.dur, {subtitle: showSub});
+  else drawScene(ctx, line, local, line.dur);
 }
 
 /* ---------------- timeline ---------------- */
@@ -589,7 +1097,7 @@ async function buildTimeline(progress){
     const text = (s.text||'').trim();
     if(!text){ continue; }
     progress(`<b>${i+1}/${scenes.length}</b> சத்தம் தயாராகுது…`);
-    const res = await synth(text, voiceFor(s.spk, text));
+    const res = await synth(text, s.spk, progress);
     const dur = res.samples.length / res.rate;
     tl.push({spk: s.spk, text, buf: res, start: t, dur});
     t += dur + GAP;
@@ -627,7 +1135,8 @@ $('record').onclick = async ()=>{
   $('bar').classList.add('on'); $('bar').firstElementChild.style.width = '0%';
   try{
     if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-    await actx.resume();
+    await Promise.race([actx.resume(), new Promise(r=>setTimeout(r,1500))]);
+    if(actx.state !== 'running') throw new Error('ஒரு தடவை மறுபடி tap பண்ணுங்க (audio start ஆகல)');
     await ensureEngine();
 
     const tl = await buildTimeline(html=>setStatus('s3status', html));
@@ -666,7 +1175,7 @@ $('record').onclick = async ()=>{
         else {
           const cur = tl.lines.find(l=> tt >= l.start && tt < l.start + l.dur + GAP) || tl.lines[tl.lines.length-1];
           const local = Math.max(0, tt - cur.start);
-          drawScene(sctx, cur, local, cur.dur);
+          paintLine(sctx, cur, local);
         }
         const pct = Math.min(100, (tt / tl.total) * 100);
         $('bar').firstElementChild.style.width = pct.toFixed(1) + '%';
@@ -766,7 +1275,7 @@ $('preview').onclick = async ()=>{
         else if(tt >= tl.total - TAIL) drawEnd(sctx, tt - (tl.total - TAIL));
         else{
           const cur = tl.lines.find(l=> tt >= l.start && tt < l.start + l.dur + GAP) || tl.lines[tl.lines.length-1];
-          drawScene(sctx, cur, Math.max(0, tt - cur.start), cur.dur);
+          paintLine(sctx, cur, Math.max(0, tt - cur.start));
         }
         if(tt >= tl.total){ resolve(); return; }
         requestAnimationFrame(frame);
@@ -781,6 +1290,7 @@ $('preview').onclick = async ()=>{
 
 /* first paint */
 drawIdle();
+window.__kathaArt = {drawPerson, drawRoom, drawCharacterScene, drawCardPanel, drawSubtitle, CHAR_STYLE, SPEAKERS, synth, ensurePiper, piperSynth, espeakSynth, get engine(){return voiceEngineName;}};
 </script>
 </body>
 </html>
