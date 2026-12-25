@@ -65,6 +65,13 @@
   a.dl{display:block;text-align:center;text-decoration:none}
   .note{font-size:12px;color:var(--warn);line-height:1.5;margin-top:8px}
   .modebtn{background:var(--card2);border:1px solid var(--line);color:var(--dim);font-size:14px;padding:10px 12px}
+  .castrow{display:flex;gap:8px;margin-top:8px}
+  .castrow label{flex:1;font-size:11px;color:var(--dim);display:block}
+  .castrow input{margin-top:3px;font-size:14px;padding:8px}
+  .exsel{margin-top:6px;font-size:12px;padding:6px 4px;width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;font-family:inherit}
+  .scrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .scrow .t{flex:1;color:var(--txt);line-height:1.35}
+  .scrow .n{color:var(--dim);font-size:11px;min-width:20px}
   .modebtn.on{background:linear-gradient(135deg,#ffd166,#ff9f45);color:#221a00;border:none;font-weight:700}
 </style>
 </head>
@@ -93,6 +100,16 @@
       </div>
       <div class="status" id="s1status"></div>
     </div>
+    <div class="card">
+      <h2>அல்லது ஒரு ஐடியா</h2>
+      <p class="hint">ஒரு சின்ன ஐடியா எழுதுங்க. அதை வச்சு 20 scene கதை உருவாகும் — கதாபாத்திரம், பேச்சு, காட்சி எல்லாம்.</p>
+      <input class="titlein" id="ideaIn" placeholder="உதாரணம்: முருகன் பால் வியாபாரம்">
+      <div class="row" style="margin-top:8px">
+        <button id="genLong">20 scene கதை</button>
+        <button id="genShort">12 scene கதை</button>
+      </div>
+      <div class="status" id="s1bstatus"></div>
+    </div>
   </section>
 
   <!-- STEP 2: script -->
@@ -102,6 +119,11 @@
       <p class="hint">யாரு பேசுறாங்க அப்படின்னு மாத்தலாம். வரிகளை edit பண்ணலாம். ▶ tap பண்ணா அந்த வரி கேட்கும்.</p>
       <label class="hint" for="titleIn">வீடியோ தலைப்பு</label>
       <input class="titlein" id="titleIn" value="" placeholder="என் கதை">
+      <div class="castrow">
+        <label>நாயகன்<input class="titlein" id="castA"></label>
+        <label>நாயகி<input class="titlein" id="castB"></label>
+        <label>பெரியவர்<input class="titlein" id="castT"></label>
+      </div>
       <div id="scriptList" style="margin-top:10px"></div>
       <div class="row" style="margin-top:12px">
         <button id="addLine">+ வரி சேர்</button>
@@ -125,7 +147,16 @@
         <button id="modeChar" class="modebtn on">👤 சித்திரம்</button>
         <button id="modeCard" class="modebtn">📝 Text card</button>
       </div>
-      <button id="subBtn" class="modebtn" style="width:100%;margin-bottom:10px">Subtitle: OFF</button>
+      <button id="subBtn" class="modebtn" style="width:100%;margin-bottom:8px">Subtitle: OFF</button>
+      <div class="row" style="margin-bottom:8px">
+        <button id="size720" class="modebtn on">720p</button>
+        <button id="size1080" class="modebtn">1080p</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <button id="shape916" class="modebtn on">9:16 Shorts</button>
+        <button id="shape169" class="modebtn">16:9 YouTube</button>
+      </div>
+      <button id="musicBtn" class="modebtn on" style="width:100%;margin-bottom:10px">Music: ON</button>
       <canvas id="stage" width="720" height="1280"></canvas>
       <div class="bar" id="bar"><i></i></div>
       <div class="status" id="s3status">தயார். "பதிவு செய்" tap பண்ணுங்க.</div>
@@ -134,6 +165,11 @@
       <button class="big alt" id="preview" style="margin-top:8px">▶ முன்னோட்டம் (சத்தத்தோட)</button>
       <button class="back" id="back2">← Script-க்கு திரும்பு</button>
     </div>
+    <div class="card">
+      <h2>Scenes</h2>
+      <p class="hint">ஒரு scene-ஐ மட்டும் பார்க்கலாம், பதிவு பண்ணலாம்.</p>
+      <div id="sceneList"></div>
+    </div>
     <div class="card" id="resultCard" style="display:none">
       <h2>வீடியோ தயார் ✅</h2>
       <video class="player" id="player" controls playsinline></video>
@@ -141,6 +177,7 @@
       <div class="kv"><span>அளவு</span><b id="fSize">—</b></div>
       <div class="kv"><span>நேரம்</span><b id="fDur">—</b></div>
       <div class="kv"><span>வகை</span><b id="fType">—</b></div>
+      <div class="kv"><span>ஒலி</span><b id="fAud">—</b></div>
       <a class="dl big" id="dlLink" download style="margin-top:12px;text-decoration:none;display:block">⬇ போன்ல save பண்ணு</a>
       <button class="big alt" id="shareBtn" style="margin-top:8px;display:none">📤 Share (Instagram-க்கு)</button>
       <div class="note" id="typeNote" style="display:none"></div>
@@ -249,6 +286,7 @@ const TEMPLATES = [
 /* ---------------- state ---------------- */
 let scenes = [];          // {spk, text}
 let videoMode = 'character';   // 'character' | 'card'
+let musicOn = true;
 let showSub = false;
 let storyTitle = 'என் கதை';
 let actx = null;          // AudioContext (created on user gesture)
@@ -338,9 +376,11 @@ function renderScript(){
   scenes.forEach((s, i)=>{
     const row = document.createElement('div');
     row.className = 'srow';
-    const opts = SPEAKER_ORDER.map(k=>`<option value="${k}" ${k===s.spk?'selected':''}>${SPEAKERS[k].name}</option>`).join('');
+    const opts = SPEAKER_ORDER.map(k=>`<option value="${k}" ${k===s.spk?'selected':''}>${speakerName(k)}</option>`).join('');
+    const exOpts = EXPRS.map(e=>`<option value="${e}" ${(s.expr||'neutral')===e?'selected':''}>${EXPR_TA[e]}</option>`).join('');
     row.innerHTML = `
-      <div class="who"><select data-i="${i}">${opts}</select></div>
+      <div class="who"><select data-i="${i}">${opts}</select>
+        <select class="exsel" data-ex="${i}">${exOpts}</select></div>
       <div class="txt"><textarea data-i="${i}">${s.text.replace(/</g,'&lt;')}</textarea></div>
       <div class="tools">
         <button class="iconbtn" data-play="${i}" title="கேள்">▶</button>
@@ -348,8 +388,11 @@ function renderScript(){
       </div>`;
     box.appendChild(row);
   });
-  box.querySelectorAll('select').forEach(sel=>{
+  box.querySelectorAll('select[data-i]').forEach(sel=>{
     sel.onchange = ()=>{ scenes[+sel.dataset.i].spk = sel.value; updateEstimate(); };
+  });
+  box.querySelectorAll('select[data-ex]').forEach(sel=>{
+    sel.onchange = ()=>{ scenes[+sel.dataset.ex].expr = sel.value; };
   });
   box.querySelectorAll('textarea').forEach(ta=>{
     ta.oninput = ()=>{ scenes[+ta.dataset.i].text = ta.value; updateEstimate(); };
@@ -363,6 +406,11 @@ function renderScript(){
   const ti = $('titleIn');
   ti.value = storyTitle;
   ti.oninput = ()=>{ storyTitle = ti.value.trim() || 'என் கதை'; };
+  [['castA','A'],['castB','B'],['castT','T']].forEach(([id,k])=>{
+    const el = $(id);
+    el.value = cast[k].name;
+    el.oninput = ()=>{ cast[k].name = el.value.trim() || SPEAKERS[k].name; };
+  });
   updateEstimate();
 }
 
@@ -583,9 +631,63 @@ $('regen').onclick = ()=>{
   if(t){ scenes = scriptFromStory(t); renderScript(); }
   else { setStatus('s2status','<span class="warn">முதல் screen-ல கதை எழுதுங்க.</span>'); }
 };
+/* ---------- v4 controls ---------- */
+function syncOutBtns(){
+  $('size720').classList.toggle('on', outSize==='720');
+  $('size1080').classList.toggle('on', outSize==='1080');
+  $('shape916').classList.toggle('on', outShape==='9:16');
+  $('shape169').classList.toggle('on', outShape==='16:9');
+  $('musicBtn').classList.toggle('on', musicOn);
+  $('musicBtn').textContent = 'Music: ' + (musicOn ? 'ON' : 'OFF');
+}
+$('size720').onclick = ()=>{ outSize='720'; syncOutBtns(); drawIdle(); };
+$('size1080').onclick = ()=>{ outSize='1080'; syncOutBtns(); drawIdle(); };
+$('shape916').onclick = ()=>{ outShape='9:16'; syncOutBtns(); drawIdle(); };
+$('shape169').onclick = ()=>{ outShape='16:9'; syncOutBtns(); drawIdle(); };
+$('musicBtn').onclick = ()=>{ musicOn=!musicOn; syncOutBtns(); };
+
+function sceneGroups(){
+  const groups=[]; let cur=null;
+  for(const l of scenes){
+    if(!l.text || !l.text.trim()) continue;
+    if(!cur || (l.bg||'market') !== cur.bg){ cur={bg:l.bg||'market', lines:[]}; groups.push(cur); }
+    cur.lines.push(l);
+  }
+  return groups;
+}
+function renderSceneList(){
+  const box = $('sceneList');
+  if(!box) return;
+  box.innerHTML='';
+  const groups = sceneGroups();
+  groups.forEach((g,i)=>{
+    const row=document.createElement('div'); row.className='scrow';
+    const first=g.lines[0];
+    row.innerHTML = `<span class="n">${i+1}</span><span class="t">${speakerName(first.spk)}: ${(first.text||'').slice(0,40)}…</span>
+      <button class="iconbtn" data-pv="${i}">▶</button><button class="iconbtn" data-rd="${i}">🎬</button>`;
+    box.appendChild(row);
+  });
+  box.querySelectorAll('[data-pv]').forEach(b=>{ b.onclick = ()=> previewLines(groups[+b.dataset.pv].lines); });
+  box.querySelectorAll('[data-rd]').forEach(b=>{ b.onclick = ()=> renderLines(groups[+b.dataset.rd].lines); });
+}
+
+function makeStory(short){
+  const idea = ($('ideaIn').value || '').trim();
+  const st = generateStory(idea, short);
+  storyTitle = st.title || 'என் கதை';
+  scenes = st.scenes;
+  if(st.slots){
+    if(st.slots.hero) cast.A.name = st.slots.hero;
+    if(st.slots.friend) cast.B.name = st.slots.friend;
+  }
+  renderScript(); show(2);
+}
+$('genLong').onclick = ()=> makeStory(false);
+$('genShort').onclick = ()=> makeStory(true);
+
 $('toVideo').onclick = ()=>{
   if(!scenes.length){ setStatus('s2status','<span class="warn">வரி இல்ல.</span>'); return; }
-  show(3); drawIdle();
+  show(3); drawIdle(); renderSceneList(); syncOutBtns();
   setStatus('s3status','வாய்ஸ் engine தயாராகுது… (முதல் தடவை மட்டும்)');
   ensurePiper(msg=>setStatus('s3status',msg))
     .then(()=> setStatus('s3status','தயார். "பதிவு செய்" tap பண்ணுங்க. (Neural voice)'))
@@ -729,6 +831,13 @@ function palm(ctx,x,y,s,t){
 }
 
 const BGS = {market:bgMarket, shop:bgShop, house:bgHouse, palms:bgPalms};
+/* rectangles that carry background signage: the speech bubble must not cover them */
+const SIGNS = {
+  market: [[188,380,412,480]],
+  shop:   [[296,414,604,494],[584,194,696,306]],
+  house:  [],
+  palms:  []
+};
 const BG_ORDER = ['market','shop','house','palms'];
 
 /* ---------------- standing person ---------------- */
@@ -851,25 +960,30 @@ function drawStanding(ctx, P, t, o){
   ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,40); ctx.stroke();
   ell(ctx,0,-46,74,84); paint(ctx,P.skin);
   // hair
+  const HC = P.hairColor || '#241a12';
   if(P.hair==='bald'){
     ctx.fillStyle='#9a9a9a';
     ell(ctx,-58,-34,22,16); ctx.fill(); ell(ctx,58,-34,22,16); ctx.fill();
   } else if(P.hair==='curly'){
-    ctx.fillStyle='#241a12';
+    ctx.fillStyle=HC;
     for(let i=0;i<7;i++){ const a=Math.PI*(1.05+i*0.13); ell(ctx,Math.cos(a)*66, -46+Math.sin(a)*76, 26,24); ctx.fill(); }
   } else if(P.hair==='bun'){
-    ell(ctx,0,-140,42,34); paint(ctx,'#241a12');
-    ctx.beginPath(); ctx.ellipse(0,-60,76,74,0,Math.PI,0); ctx.closePath(); paint(ctx,'#241a12');
+    ell(ctx,0,-140,42,34); paint(ctx,HC);
+    ctx.beginPath(); ctx.ellipse(0,-60,76,74,0,Math.PI,0); ctx.closePath(); paint(ctx,HC);
   } else {
-    ctx.beginPath(); ctx.ellipse(0,-66,76,64,0,Math.PI,0); ctx.closePath(); paint(ctx,'#241a12');
+    ctx.beginPath(); ctx.ellipse(0,-66,76,64,0,Math.PI,0); ctx.closePath(); paint(ctx,HC);
   }
   // face
   const blink = (t % 4.3) > 4.2 ? 0.1 : 1;
+  const ex = o.expr || 'neutral';
+  const browY = ex==='surprised' ? -10 : ex==='happy' ? -5 : ex==='sad' ? 3 : ex==='angry' ? 6 : 0;
+  const browIn = ex==='angry' ? -14 : ex==='sad' ? 12 : 0;
+  const eyeK = ex==='surprised' ? 1.22 : ex==='happy' ? 0.82 : 1;
   ctx.strokeStyle='#2a1c12'; ctx.lineWidth=8;
-  ctx.beginPath(); ctx.moveTo(-46,-62); ctx.quadraticCurveTo(-28,-76, -8,-62); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(10,-62); ctx.quadraticCurveTo(30,-76, 48,-62); ctx.stroke();
-  ell(ctx,-26,-34,19,15*blink); paint(ctx,'#ffffff',5);
-  ell(ctx,28,-34,19,15*blink); paint(ctx,'#ffffff',5);
+  ctx.beginPath(); ctx.moveTo(-46,-62+browY); ctx.quadraticCurveTo(-28+browIn*0.5,-76+browY, -8+browIn,-62+browY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(10-browIn,-62+browY); ctx.quadraticCurveTo(30-browIn*0.5,-76+browY, 48,-62+browY); ctx.stroke();
+  ell(ctx,-26,-34,19*eyeK,15*blink*eyeK); paint(ctx,'#ffffff',5);
+  ell(ctx,28,-34,19*eyeK,15*blink*eyeK); paint(ctx,'#ffffff',5);
   if(blink>0.5){ ctx.fillStyle='#241a12'; ell(ctx,-23,-32,8,8); ctx.fill(); ell(ctx,31,-32,8,8); ctx.fill(); }
   ctx.strokeStyle=INK; ctx.lineWidth=5;
   ctx.beginPath(); ctx.moveTo(2,-24); ctx.quadraticCurveTo(-6,4, 8,10); ctx.stroke();
@@ -885,6 +999,14 @@ function drawStanding(ctx, P, t, o){
   if(ry>1){
     ctx.beginPath(); ctx.ellipse(2,34,rx,ry,0,0,Math.PI*2); paint(ctx,'#5e1f1a',4);
     if(ry>9){ ctx.fillStyle='#fff'; ctx.fillRect(-rx+6, 34-ry+2, rx*2-12, 4); }
+  } else if(ex==='happy'){
+    ctx.strokeStyle=INK; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(-20,26); ctx.quadraticCurveTo(2,46, 24,26); ctx.stroke();
+  } else if(ex==='sad' || ex==='angry'){
+    ctx.strokeStyle=INK; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(-18,38); ctx.quadraticCurveTo(2,24, 22,38); ctx.stroke();
+  } else if(ex==='surprised'){
+    ctx.beginPath(); ctx.ellipse(2,34,13,15,0,0,Math.PI*2); paint(ctx,'#5e1f1a',4);
   } else {
     ctx.strokeStyle=INK; ctx.lineWidth=6;
     ctx.beginPath(); ctx.moveTo(-18,30); ctx.quadraticCurveTo(2,40, 22,30); ctx.stroke();
@@ -906,12 +1028,30 @@ const CHAR_STYLE = {
   A: {skin:'#b0794c', garment:'#f2c230', pattern:'#c0392b', vesti:'#f4f2ec', border:'#8b3a2a',
       hair:'curly', moustache:null, shoe:'#2a6f9e'},
   B: {skin:'#b8814f', garment:'#e8558f', vesti:'#e8558f', border:'#e8b923', hair:'bun',
-      moustache:null, pottu:true, shoe:'#8b3a2a'}
+      moustache:null, pottu:true, shoe:'#8b3a2a'},
+  N: {skin:'#a97a52', garment:'#7e57c2', vesti:'#7e57c2', border:'#f2c230', hair:'bun',
+      hairColor:'#cfc6bb', moustache:null, pottu:true, shoe:'#8b3a2a'}
 };
 
+/* who is this line actually talking to? name or role word, else nobody */
+const ROLE_CAST = [
+  ['முருகன்','A'], ['காவேரி','B'], ['தாத்தா','T'], ['நாணி','N'],
+  ['அம்மா','B'], ['அப்பா','T'], ['பாட்டி','N'],
+  ['அண்ணன்','A'], ['தம்பி','A'], ['தங்கை','B'], ['அக்கா','B']
+];
+function listenerFor(text, spk){
+  if(!text) return null;
+  let best=null, bestPos=1e9;
+  for(const [w,k] of ROLE_CAST){
+    if(k===spk) continue;
+    const p = text.indexOf(w);
+    if(p>=0 && p<bestPos){ bestPos=p; best=k; }
+  }
+  return best;
+}
+
 /* ---------------- speech bubble ---------------- */
-function speechBubble(ctx, text, x, y, side){
-  const W=720;
+function bubbleLayout(ctx, text){
   ctx.font='34px KathaTamil, sans-serif';
   const maxW = 330;
   const lines = wrap(ctx, text, maxW);
@@ -920,8 +1060,25 @@ function speechBubble(ctx, text, x, y, side){
   for(const l of lines) bw = Math.max(bw, ctx.measureText(l).width);
   bw = Math.min(maxW, bw) + 44;
   const bh = lines.length*lh + 30;
+  return {lines, lh, bw, bh};
+}
+function rectsHit(a,b){ return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }
+function speechBubble(ctx, text, x, y, side, avoid){
+  const W=720;
+  const L = bubbleLayout(ctx, text);
+  const lines = L.lines, lh = L.lh, bw = L.bw, bh = L.bh;
   let bx = Math.max(24, Math.min(W-24-bw, x - bw/2));
-  const by = Math.max(40, y - bh - 40);
+  let by = Math.max(40, y - bh - 40);
+  let moved = false;
+  if(avoid && avoid.length){
+    const cands = [[bx,by],[bx,30],[30,36],[W-30-bw,36]];
+    for(const [cx,cy] of cands){
+      const r=[cx,cy,cx+bw,cy+bh];
+      if(!avoid.some(s=>rectsHit(r,s))){
+        moved = (cx!==bx || cy!==by); bx=cx; by=cy; break;
+      }
+    }
+  }
   ctx.fillStyle='#ffffff';
   rrPath(ctx, bx, by, bw, bh, 18); ctx.fill();
   ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
@@ -941,8 +1098,8 @@ function drawVillageScene(ctx, line, local, dur, opts){
   fn(ctx, local);
 
   const spk = line.spk;
-  const other = line.other || (spk==='A' ? 'B' : 'A');
-  const walkIn = Math.min(1, local/1.1);
+  const other = line.other || null;
+  const walkIn = 1;   // no per-line slide-in: characters stay put between lines
 
   if(spk === 'N' || spk === 'O'){
     // wide shot: both villagers stand and listen
@@ -951,32 +1108,35 @@ function drawVillageScene(ctx, line, local, dur, opts){
     const oB = {x: 505, facing: -1, scale: 1.12, talking:false, walk:0, floor:1215};
     drawStanding(ctx, CHAR_STYLE[cast[0]] || CHAR_STYLE.A, local, oA);
     drawStanding(ctx, CHAR_STYLE[cast[1]] || CHAR_STYLE.B, local+1.4, oB);
-    if(spk==='O') drawCardPanel(ctx, SPEAKERS.O.name, opts.subtitle ? line.text : '', '🔔', local);
-    else if(opts.subtitle) drawSubtitle(ctx, line.text);
+    if(spk==='O') drawCardPanel(ctx, speakerName('O'), line.text, '🔔', local);
+    else drawSubtitle(ctx, line.text);
     return;
   }
 
   const speakerLeft = (spk === 'T' || spk === 'A');
-  const sx = speakerLeft ? 250 : 470;
+  const solo = !other;
+  const sx = solo ? 360 : (speakerLeft ? 250 : 470);
   const ox = speakerLeft ? 505 : 215;
   const speaker = CHAR_STYLE[spk] || CHAR_STYLE.A;
-  const listener = CHAR_STYLE[other] || CHAR_STYLE.A;
+  const listener = other ? (CHAR_STYLE[other] || CHAR_STYLE.A) : null;
 
   // listener first (behind)
-  drawStanding(ctx, listener, local+1.7, {
+  if(listener) drawStanding(ctx, listener, local+1.7, {
     x: ox + (1-walkIn)*(speakerLeft? 300 : -300),
     facing: speakerLeft ? -1 : 1, scale: 1.08, talking:false,
-    walk: walkIn < 1 ? 1 : 0, floor: 1215
+    walk: walkIn < 1 ? 1 : 0, floor: 1215,
+    expr: (line.expr==='angry'||line.expr==='surprised') ? 'surprised' : 'neutral'
   });
   // speaker
   drawStanding(ctx, speaker, local, {
     x: sx + (1-walkIn)*(speakerLeft? -300 : 300),
     facing: speakerLeft ? 1 : -1, scale: 1.16, talking: local < dur + 0.15,
     walk: walkIn < 1 ? 1 : 0, floor: 1215,
+    expr: line.expr || 'neutral',
     mouthShape: mouthShapeAt(line, Math.min(local, dur))
   });
 
-  speechBubble(ctx, line.text, sx, 585, speakerLeft ? 1 : -1);
+  speechBubble(ctx, line.text, sx, 585, speakerLeft ? 1 : -1, SIGNS[bgName] || null);
   if(opts.subtitle) drawSubtitle(ctx, line.text);
 }
 
@@ -1069,6 +1229,172 @@ $('modeChar').onclick = ()=>{ videoMode='character'; syncModeBtns(); drawIdle();
 $('modeCard').onclick = ()=>{ videoMode='card'; syncModeBtns(); drawIdle(); };
 $('subBtn').onclick = ()=>{ showSub=!showSub; syncModeBtns(); drawIdle(); };
 syncModeBtns();
+
+/* ================= v4: story engine, cast, expressions, music ================= */
+
+/* ---------- cast ---------- */
+let cast = {
+  A: {name:'முருகன்', style:'A'},
+  B: {name:'காவேரி', style:'B'},
+  T: {name:'தாத்தா', style:'T'},
+  N: {name:'கதை சொல்றவர்', style:'N'},
+  O: {name:'பொருள்', style:'O'}
+};
+function speakerName(k){ return (cast[k] && cast[k].name) || (SPEAKERS[k] && SPEAKERS[k].name) || k; }
+function speakerStyle(k){
+  const key = (cast[k] && cast[k].style) || k;
+  return CHAR_STYLE[key] || CHAR_STYLE.A;
+}
+
+/* ---------- expressions ---------- */
+const EXPRS = ['neutral','happy','angry','sad','surprised'];
+const EXPR_TA = {neutral:'சாதாரணம்', happy:'சந்தோஷம்', angry:'கோபம்', sad:'வருத்தம்', surprised:'ஆச்சரியம்'};
+
+/* ---------- story engine ----------
+   A fixed 20-beat skeleton, filled from the idea the user types.
+   This is a structure, not a language model: the Tamil is written here.   */
+const STORY_BEATS = [
+  {bg:'palms', lines:[
+    ['N','இது ஒரு சின்ன கிராமம். இங்க {hero} தாயோட வாழ்ந்தான்.','neutral'],
+    ['N','ஒவ்வொரு காலையிலும் {hero} {thing} வித்து வியாபாரம் பண்ணுவான்.','neutral']]},
+  {bg:'house', lines:[
+    ['A','அம்மா, இன்னிக்கு நாலு லிட்டர் {thing} எடுத்துக்கிறேன்.','happy'],
+    ['N','அவனோட நண்பி {friend} பக்கத்து வீட்டுல இருந்தா.','neutral']]},
+  {bg:'house', lines:[
+    ['B','டே {hero}, இன்னிக்கு சந்தைல கூட்டம் அதிகம். சீக்கிரம் போ.','happy'],
+    ['A','சரி, நான் போறேன். நீயும் வா.','happy']]},
+  {bg:'palms', lines:[
+    ['N','வழியில ஒரு பழைய பாலம். அது உடைஞ்சு கிடந்தது.','neutral'],
+    ['T','தம்பி, இந்த பாலம் நம்ப முடியாது. வேற வழியில போ.','neutral']]},
+  {bg:'palms', lines:[
+    ['A','தாத்தா, நேரமாகுது. நான் இதே வழியில போறேன்.','angry'],
+    ['T','பிடிவாதம் நல்லதில்லை தம்பி.','sad']]},
+  {bg:'palms', lines:[
+    ['N','பாதி தூரம் போனதும், கூடை கீழ விழுந்தது.','surprised'],
+    ['O','டொக்! கூடை உடைஞ்சு {thing} கொட்டிடுச்சு.','surprised']]},
+  {bg:'market', lines:[
+    ['B','அய்யோ! இப்போ என்ன பண்றது?','sad'],
+    ['A','பயப்படாதே. நாம சேர்ந்து சரி பண்ணலாம்.','neutral']]},
+  {bg:'market', lines:[
+    ['N','இருவரும் சேர்ந்து பொறுக்கி, மறுபடி நடந்தாங்க.','neutral'],
+    ['B','உன் கையில இப்போ ஒரு லிட்டர் தான் மிச்சம்.','sad']]},
+  {bg:'shop', lines:[
+    ['T','நான் சொன்னேன்ல? பாலம் நம்ப முடியாதுன்னு.','angry'],
+    ['A','சரி தாத்தா. இனிமே உங்க சொல் கேக்கிறேன்.','sad']]},
+  {bg:'shop', lines:[
+    ['N','சந்தைக்கு போனப்போ, கடைக்காரர் ஒரு ஆச்சரியம் காத்திருந்தது.','surprised'],
+    ['T','உங்க கஷ்டம் தெரிஞ்சு, நான் {thing} வாங்கிக்கிறேன். நல்ல விலைக்கு.','happy']]},
+  {bg:'market', lines:[
+    ['A','நன்றி தாத்தா! இன்னிக்கு நல்ல பாடம் கிடைச்சுது.','happy'],
+    ['B','நாளைக்கு நாம சேர்ந்து போவோம்.','happy']]},
+  {bg:'palms', lines:[
+    ['N','பெரியவங்க சொல் கேக்கணும். அதுதான் கதையின் நீதி.','neutral'],
+    ['A','சரி தாத்தா, நாளைக்கு பாக்கலாம்.','happy']]}
+];
+
+function pickSlots(idea){
+  const t = (idea||'').trim();
+  const slots = {hero:'முருகன்', friend:'காவேரி', place:'கிராமம்', thing:'பால்'};
+  const latin = /^[A-Za-z\s]+$/.test(t);
+  if(latin && t.length>2){
+    const w = t.split(/\s+/).filter(Boolean);
+    slots.hero = w[0].charAt(0).toUpperCase()+w[0].slice(1).toLowerCase();
+    if(w[1]) slots.thing = w.slice(1).join(' ').toLowerCase();
+  } else if(t.length>2 && TAMIL.test(t)){
+    const words = t.split(/[\s,.]+/).filter(w=>w.length>1);
+    if(words[0]) slots.hero = words[0];
+    if(words[1]) slots.thing = words[1];
+  }
+  return slots;
+}
+
+function fillSlots(line, slots){
+  return line.replace(/\{(\w+)\}/g, (m,k)=> slots[k] || m);
+}
+
+function generateStory(idea, short){
+  const slots = pickSlots(idea);
+  const beats = short ? STORY_BEATS.slice(0,4).concat(STORY_BEATS.slice(-2)) : STORY_BEATS;
+  const out = [];
+  for(const b of beats){
+    for(const [spk,text,expr] of b.lines){
+      out.push({spk, text: fillSlots(text, slots), expr: expr||'neutral', bg: b.bg});
+    }
+  }
+  return {title: idea && idea.trim() ? idea.trim().slice(0,40) : 'என் கதை', scenes: out, slots};
+}
+
+/* ---------- music + sound effects (WebAudio, nothing downloaded) ---------- */
+let musicGain = null;
+function musicBus(dest){
+  if(!musicGain){
+    musicGain = actx.createGain();
+    musicGain.gain.value = 0.5;
+    musicGain.connect(dest);
+    musicGain.connect(actx.destination);
+  }
+  return musicGain;
+}
+function scheduleMusic(t0, total, dest){
+  const bus = musicBus(dest);
+  const scale = [0,3,5,7,10,12];        // minor pentatonic-ish, calm
+  const base = 196;
+  const beat = 0.42;
+  let i = 0;
+  for(let t=t0; t<t0+total-0.2; t+=beat){
+    const step = scale[(i*3 + Math.floor(i/4)) % scale.length];
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.value = base * Math.pow(2, step/12);
+    const vol = (i%4===0) ? 0.10 : 0.055;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+beat*0.95);
+    o.connect(g); g.connect(bus);
+    o.start(t); o.stop(t+beat);
+    // soft bass every 4 beats
+    if(i%4===0){
+      const b = actx.createOscillator(), bg = actx.createGain();
+      b.type='triangle'; b.frequency.value = base/2;
+      bg.gain.setValueAtTime(0.0001, t);
+      bg.gain.exponentialRampToValueAtTime(0.07, t+0.05);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t+beat*3.6);
+      b.connect(bg); bg.connect(bus);
+      b.start(t); b.stop(t+beat*3.8);
+    }
+    i++;
+  }
+}
+function sfxWhoosh(t, dest){
+  const dur = 0.28, sr = actx.sampleRate;
+  const buf = actx.createBuffer(1, Math.floor(sr*dur), sr);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){ d[i] = (Math.random()*2-1) * Math.pow(1 - i/d.length, 2); }
+  const s = actx.createBufferSource(); s.buffer = buf;
+  const f = actx.createBiquadFilter(); f.type='bandpass'; f.frequency.value = 900; f.Q.value = 1.2;
+  const g = actx.createGain(); g.gain.value = 0.10;
+  s.connect(f); f.connect(g); g.connect(dest); g.connect(actx.destination);
+  s.start(t);
+}
+function sfxPop(t, dest){
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(620, t);
+  o.frequency.exponentialRampToValueAtTime(980, t+0.07);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.07, t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+0.12);
+  o.connect(g); g.connect(dest); g.connect(actx.destination);
+  o.start(t); o.stop(t+0.14);
+}
+
+/* ---------- output size ---------- */
+let outSize = '720';       // '720' | '1080'
+let outShape = '9:16';     // '9:16' | '16:9'
+function stageSize(){
+  const q = outSize === '1080' ? 1.5 : 1;
+  if(outShape === '16:9') return {w: Math.round(1280*q), h: Math.round(720*q), q};
+  return {w: Math.round(720*q), h: Math.round(1280*q), q};
+}
 
 /* ---------------- canvas rendering ---------------- */
 const W = 720, H = 1280, FPS = 25;
@@ -1187,15 +1513,46 @@ function drawScene(ctx, s, local, dur){
   ctx.fillText('Katha Video Maker', W/2, H-70);
 }
 
+/* ---------------- output compositor (720x1280 art -> chosen size) ---------------- */
+const off = document.createElement('canvas');
+off.width = 720; off.height = 1280;
+const octx = off.getContext('2d');
+let offQ = 1;
+function ensureOff(){
+  const q = outSize === '1080' ? 1.5 : 1;
+  if(offQ !== q){ off.width = Math.round(720*q); off.height = Math.round(1280*q); offQ = q; }
+}
+function composite(){
+  const {w,h} = stageSize();
+  if(stage.width !== w){ stage.width = w; stage.height = h; }
+  sctx.setTransform(1,0,0,1,0,0);
+  sctx.clearRect(0,0,w,h);
+  if(outShape === '16:9'){
+    sctx.drawImage(off, 0,0,w,h);
+    sctx.fillStyle='rgba(0,0,0,.5)'; sctx.fillRect(0,0,w,h);
+    const ww = Math.round(h*720/1280);
+    sctx.drawImage(off, Math.round((w-ww)/2), 0, ww, h);
+  } else {
+    sctx.drawImage(off, 0,0,w,h);
+  }
+}
+function present(drawFn){
+  ensureOff();
+  octx.setTransform(offQ,0,0,offQ,0,0);
+  octx.clearRect(0,0,720,1280);
+  drawFn(octx);
+  composite();
+}
+
 function drawIdle(){
   const ctx = sctx;
   const s = scenes.find(x=>x.text && x.text.trim());
   if(videoMode==='character' && s){
-    drawVillageScene(ctx, {spk:s.spk, text:s.text, bg:'market', other:(s.spk==='A'?'B':'A'), cast:['A','B']}, 1.4, 2.4, {subtitle: showSub});
+    present(c=> drawVillageScene(c, {spk:s.spk, text:s.text, bg:s.bg||'market', other:listenerFor(s.text, s.spk), cast:['A','B'], expr:s.expr}, 1.4, 2.4, {subtitle: showSub}));
     return;
   }
-  if(!scenes.length){ drawTitle(ctx, 0); return; }
-  drawTitle(ctx, LEAD*0.9);
+  if(!scenes.length){ present(c=>drawTitle(c, 0)); return; }
+  present(c=>drawTitle(c, LEAD*0.9));
 }
 
 function paintLine(ctx, line, local){
@@ -1204,34 +1561,26 @@ function paintLine(ctx, line, local){
 }
 
 /* ---------------- timeline ---------------- */
-async function buildTimeline(progress){
+async function buildTimeline(progress, srcLines){
+  const list = srcLines || scenes;
   const tl = [];
   let t = LEAD;
-  for(let i=0;i<scenes.length;i++){
-    const s = scenes[i];
+  for(let i=0;i<list.length;i++){
+    const s = list[i];
     const text = (s.text||'').trim();
     if(!text){ continue; }
-    progress(`<b>${i+1}/${scenes.length}</b> சத்தம் தயாராகுது…`);
+    progress(`<b>${i+1}/${list.length}</b> சத்தம் தயாராகுது…`);
     const res = await synth(text, s.spk, progress);
     const dur = res.samples.length / res.rate;
-    const bg = BG_ORDER[Math.floor(tl.length/2) % BG_ORDER.length];
-    const other = s.spk==='A' ? 'B' : s.spk==='B' ? 'A' : 'A';
-    tl.push({spk: s.spk, text, buf: res, start: t, dur, bg, other, ipa: res.ipa || null});
+    const bg = s.bg || BG_ORDER[Math.floor(tl.length/2) % BG_ORDER.length];
+    const other = (s.spk==='N'||s.spk==='O') ? null : listenerFor(text, s.spk);
+    tl.push({spk: s.spk, text, buf: res, start: t, dur, bg, other, ipa: res.ipa || null, expr: s.expr || 'neutral'});
     t += dur + GAP;
   }
-  // each scene (2 lines) gets a cast of two characters
-  const groups = new Map();
-  tl.forEach((l,i)=>{ const g=Math.floor(i/2); if(!groups.has(g)) groups.set(g,[]); groups.get(g).push(l); });
-  for(const g of groups.values()){
-    const counts = {};
-    for(const l of g){ if(l.spk!=='N' && l.spk!=='O') counts[l.spk] = (counts[l.spk]||0)+1; }
-    let cast = Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
-    if(cast.length === 1) cast.push(cast[0]==='A' ? 'T' : 'A');
-    if(!cast.length) cast = ['A','B'];
-    for(const l of g){
-      l.cast = cast.slice(0,2);
-      l.other = l.cast.find(k=>k!==l.spk) || (l.spk==='A'?'B':'A');
-    }
+  // a second figure only when the line addresses someone in the cast
+  for(const l of tl){
+    if(l.spk==='N' || l.spk==='O'){ l.cast = ['A','B']; l.other = null; }
+    else { l.cast = l.other ? [l.spk, l.other] : [l.spk]; }
   }
   return {lines: tl, total: t + TAIL};
 }
@@ -1255,9 +1604,9 @@ function pickMime(){
 }
 
 /* ---------------- record ---------------- */
-$('record').onclick = async ()=>{
+async function renderLines(srcLines){
   if(busy) return;
-  const textLines = scenes.filter(s=>s.text.trim());
+  const textLines = (srcLines||scenes).filter(s=>s.text && s.text.trim());
   if(!textLines.length){ setStatus('s3status','<span class="warn">Script-ல வரி இல்ல.</span>'); return; }
   if(!window.MediaRecorder){ setStatus('s3status','<span class="warn">இந்த browser-ல வீடியோ பதிவு இல்ல. Chrome-ல திறங்க.</span>'); return; }
   busy = true; $('record').disabled = true; $('resultCard').style.display='none';
@@ -1270,7 +1619,7 @@ $('record').onclick = async ()=>{
     if(actx.state !== 'running') throw new Error('ஒரு தடவை மறுபடி tap பண்ணுங்க (audio start ஆகல)');
     await ensureEngine();
 
-    const tl = await buildTimeline(html=>setStatus('s3status', html));
+    const tl = await buildTimeline(html=>setStatus('s3status', html), srcLines || scenes);
     if(!tl.lines.length) throw new Error('வரி இல்ல');
 
     const dest = actx.createMediaStreamDestination();
@@ -1292,6 +1641,16 @@ $('record').onclick = async ()=>{
       src.connect(actx.destination);
       src.start(t0 + l.start);
     }
+    if(musicOn){
+      try{ scheduleMusic(t0 + LEAD, tl.total - LEAD - 0.4, dest); }catch(e){}
+    }
+    try{
+      let lastBg = null;
+      for(const l of tl.lines){
+        if(l.bg !== lastBg){ sfxWhoosh(t0 + Math.max(0, l.start - 0.18), dest); lastBg = l.bg; }
+        sfxPop(t0 + l.start, dest);
+      }
+    }catch(e){}
 
     rec.start(500);
     setStatus('s3status','<b>பதிவாகுது…</b> போனை அப்படியே வச்சிருங்க. சத்தம் கேட்கும்.');
@@ -1301,12 +1660,12 @@ $('record').onclick = async ()=>{
       function frame(){
         const t = actx.currentTime - t0;
         const tt = Math.max(0, t);
-        if(tt < LEAD){ drawTitle(sctx, tt); }
-        else if(tt >= tl.total - TAIL){ drawEnd(sctx, tt - (tl.total - TAIL)); }
+        if(tt < LEAD){ present(c=>drawTitle(c, tt)); }
+        else if(tt >= tl.total - TAIL){ present(c=>drawEnd(c, tt - (tl.total - TAIL))); }
         else {
           const cur = tl.lines.find(l=> tt >= l.start && tt < l.start + l.dur + GAP) || tl.lines[tl.lines.length-1];
           const local = Math.max(0, tt - cur.start);
-          paintLine(sctx, cur, local);
+          present(c=>paintLine(c, cur, local));
         }
         const pct = Math.min(100, (tt / tl.total) * 100);
         $('bar').firstElementChild.style.width = pct.toFixed(1) + '%';
@@ -1332,11 +1691,14 @@ $('record').onclick = async ()=>{
     busy = false; $('record').disabled = false; $('bar').classList.remove('on');
     if(wakeLock){ try{ await wakeLock.release(); }catch(e){} }
   }
-};
+}
+$('record').onclick = ()=> renderLines(scenes);
 
 async function finish(blob, type, expected){
   const isMp4 = /mp4/i.test(type);
   const isH264 = /avc1/i.test(type);
+  const isAAC = /mp4a/i.test(type);
+  const isOpus = /opus/i.test(type);
   const ext = isMp4 ? 'mp4' : 'webm';
   const name = 'katha-video-' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'-') + '.' + ext;
   lastBlob = blob; lastName = name; lastType = type;
@@ -1358,6 +1720,7 @@ async function finish(blob, type, expected){
   $('fSize').textContent = fmtSize(blob.size);
   $('fDur').textContent = Math.round(expected) + ' வினாடி';
   $('fType').textContent = isMp4 ? (isH264 ? 'MP4 (H.264)' : 'MP4') : 'WebM';
+  $('fAud').textContent = isAAC ? 'AAC ✓ (Instagram-க்கு safe)' : isOpus ? 'Opus ⚠' : '—';
   const a = $('dlLink'); a.href = url; a.download = name;
 
   if(!isMp4){
@@ -1366,6 +1729,9 @@ async function finish(blob, type, expected){
   } else if(!isH264){
     note.style.display = 'block';
     note.innerHTML = 'MP4 கிடைச்சது ஆனா H.264 இல்ல. Instagram ஏத்துக்காம இருக்கலாம். Chrome-ல மறுபடி try பண்ணுங்க.';
+  } else if(isOpus){
+    note.style.display = 'block';
+    note.innerHTML = 'ஒலி Opus-ல இருக்கு. இந்த போன்ல AAC encoder கிடைக்கல. Chrome-ல play ஆகும், ஆனா Instagram / சில gallery ஏத்துக்காது. Instagram-க்கு போடணும்-னா இந்த file-ஐ அங்க try பண்ணி பாருங்க; வேணும்னா Google Photos-ல upload பண்ணி அங்க இருந்து போடலாம்.';
   } else {
     note.style.display = 'none';
   }
@@ -1384,14 +1750,14 @@ async function finish(blob, type, expected){
 }
 
 /* ---------------- preview (no recording) ---------------- */
-$('preview').onclick = async ()=>{
+async function previewLines(srcLines){
   if(busy) return;
   busy = true; $('preview').disabled = true;
   try{
     if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
     await actx.resume();
     await ensureEngine();
-    const tl = await buildTimeline(html=>setStatus('s3status', html));
+    const tl = await buildTimeline(html=>setStatus('s3status', html), srcLines || scenes);
     const t0 = actx.currentTime + 0.3;
     for(const l of tl.lines){
       const src = actx.createBufferSource();
@@ -1402,11 +1768,11 @@ $('preview').onclick = async ()=>{
     await new Promise(resolve=>{
       function frame(){
         const tt = Math.max(0, actx.currentTime - t0);
-        if(tt < LEAD) drawTitle(sctx, tt);
-        else if(tt >= tl.total - TAIL) drawEnd(sctx, tt - (tl.total - TAIL));
+        if(tt < LEAD) present(c=>drawTitle(c, tt));
+        else if(tt >= tl.total - TAIL) present(c=>drawEnd(c, tt - (tl.total - TAIL)));
         else{
           const cur = tl.lines.find(l=> tt >= l.start && tt < l.start + l.dur + GAP) || tl.lines[tl.lines.length-1];
-          paintLine(sctx, cur, Math.max(0, tt - cur.start));
+          present(c=>paintLine(c, cur, Math.max(0, tt - cur.start)));
         }
         if(tt >= tl.total){ resolve(); return; }
         requestAnimationFrame(frame);
@@ -1417,7 +1783,8 @@ $('preview').onclick = async ()=>{
   }catch(e){
     setStatus('s3status','<span class="warn">பிரச்சனை: ' + (e && e.message ? e.message : e) + '</span>');
   }finally{ busy=false; $('preview').disabled=false; }
-};
+}
+$('preview').onclick = ()=> previewLines(scenes);
 
 /* first paint */
 drawIdle();
