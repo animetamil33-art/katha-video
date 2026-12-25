@@ -794,8 +794,8 @@ function bgHouse(ctx,t){
   ctx.strokeStyle=INK; ctx.lineWidth=5; ctx.strokeRect(170,520,80,80); ctx.strokeRect(410,520,80,80);
   // kolam on ground
   ctx.strokeStyle='#ffffff'; ctx.lineWidth=4;
-  ell(ctx,560,1010,54,26); ctx.stroke();
-  for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; ctx.beginPath(); ctx.moveTo(560,1010); ctx.lineTo(560+Math.cos(a)*54,1010+Math.sin(a)*26); ctx.stroke(); }
+  ell(ctx,96,1128,44,22); ctx.stroke();
+  for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; ctx.beginPath(); ctx.moveTo(96,1128); ctx.lineTo(96+Math.cos(a)*44,1128+Math.sin(a)*22); ctx.stroke(); }
   palm(ctx, 60, 860, 1.05, t);
   palm(ctx, 660, 860, 0.85, t+1.3);
 }
@@ -812,7 +812,14 @@ function bgPalms(ctx,t){
   palm(ctx, 360, 830, 0.7, t+2.1);
 }
 
+let HEAD_RECTS = null;
 function palm(ctx,x,y,s,t){
+  // a palm whose fronds would sit behind a head reads as hair: drop it
+  if(HEAD_RECTS){
+    const fx = x, fy = y - 230*s, rx = 62*s, ry = 45*s + 15;
+    const box = [fx-rx, fy-ry, fx+rx, fy+ry];
+    if(HEAD_RECTS.some(h=> box[0] < h[2] && h[0] < box[2] && box[1] < h[3] && h[1] < box[3])) return;
+  }
   const sway = Math.sin(t*0.8 + x)*0.05;
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.rotate(sway);
   ctx.strokeStyle='#7a4a22'; ctx.lineWidth=22; ctx.lineCap='round';
@@ -949,12 +956,15 @@ function drawStanding(ctx, P, t, o){
     ctx.strokeStyle=INK; ctx.lineWidth=4; ctx.stroke();
     ctx.restore();
   }
-  arm(-1, g*0.2);
-  arm(1, g);
+  const gE = o.expr || 'neutral';
+  const gL = talk ? (gE==='angry' ? 0.30 : gE==='surprised' ? 0.70 : gE==='happy' ? 0.55 : g*0.2) : (gE==='sad' ? -0.04 : 0.04);
+  const gR = talk ? (gE==='angry' ? 0.72 : gE==='surprised' ? 0.82 : gE==='happy' ? 0.78 : g) : (gE==='sad' ? -0.04 : 0.04);
+  arm(-1, gL);
+  arm(1, gR);
 
   // head
   ctx.save();
-  ctx.translate(0,-380+bob);
+  ctx.translate(0,-380+bob - (o.lift||0));
   ctx.rotate(talk ? Math.sin(t*3.4)*0.03 : Math.sin(t*1.3)*0.012);
   ctx.strokeStyle=INK; ctx.lineWidth=6;
   ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,40); ctx.stroke();
@@ -974,17 +984,30 @@ function drawStanding(ctx, P, t, o){
     ctx.beginPath(); ctx.ellipse(0,-66,76,64,0,Math.PI,0); ctx.closePath(); paint(ctx,HC);
   }
   // face
-  const blink = (t % 4.3) > 4.2 ? 0.1 : 1;
   const ex = o.expr || 'neutral';
-  const browY = ex==='surprised' ? -10 : ex==='happy' ? -5 : ex==='sad' ? 3 : ex==='angry' ? 6 : 0;
-  const browIn = ex==='angry' ? -14 : ex==='sad' ? 12 : 0;
+  const eyeShut = o.eyes==='closed' || (o.nod && (t % 3.1) > 2.88);
+  const blink = eyeShut ? 0 : ((t % 4.3) > 4.2 ? 0.1 : 1);
+  const browY = ex==='surprised' ? -10 : ex==='happy' ? -6 : ex==='sad' ? 4 : ex==='angry' ? 9 : 0;
+  const browIn = ex==='angry' ? -20 : ex==='sad' ? 12 : 0;
   const eyeK = ex==='surprised' ? 1.22 : ex==='happy' ? 0.82 : 1;
   ctx.strokeStyle='#2a1c12'; ctx.lineWidth=8;
   ctx.beginPath(); ctx.moveTo(-46,-62+browY); ctx.quadraticCurveTo(-28+browIn*0.5,-76+browY, -8+browIn,-62+browY); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(10-browIn,-62+browY); ctx.quadraticCurveTo(30-browIn*0.5,-76+browY, 48,-62+browY); ctx.stroke();
-  ell(ctx,-26,-34,19*eyeK,15*blink*eyeK); paint(ctx,'#ffffff',5);
-  ell(ctx,28,-34,19*eyeK,15*blink*eyeK); paint(ctx,'#ffffff',5);
-  if(blink>0.5){ ctx.fillStyle='#241a12'; ell(ctx,-23,-32,8,8); ctx.fill(); ell(ctx,31,-32,8,8); ctx.fill(); }
+  if(blink < 0.2){
+    // eyes closed: happy arch or a flat lid
+    ctx.strokeStyle='#2a1c12'; ctx.lineWidth=6; ctx.lineCap='round';
+    if(ex==='happy'){
+      ctx.beginPath(); ctx.moveTo(-44,-32); ctx.quadraticCurveTo(-26,-46,-8,-32); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(10,-32); ctx.quadraticCurveTo(28,-46,46,-32); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(-44,-32); ctx.quadraticCurveTo(-26,-22,-8,-32); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(10,-32); ctx.quadraticCurveTo(28,-22,46,-32); ctx.stroke();
+    }
+  } else {
+    ell(ctx,-26,-34,19*eyeK,15*blink*eyeK); paint(ctx,'#ffffff',5);
+    ell(ctx,28,-34,19*eyeK,15*blink*eyeK); paint(ctx,'#ffffff',5);
+    if(blink>0.5){ ctx.fillStyle='#241a12'; ell(ctx,-23,-32,8,8); ctx.fill(); ell(ctx,31,-32,8,8); ctx.fill(); }
+  }
   ctx.strokeStyle=INK; ctx.lineWidth=5;
   ctx.beginPath(); ctx.moveTo(2,-24); ctx.quadraticCurveTo(-6,4, 8,10); ctx.stroke();
   const shape = o.mouthShape || null;
@@ -1002,7 +1025,12 @@ function drawStanding(ctx, P, t, o){
   } else if(ex==='happy'){
     ctx.strokeStyle=INK; ctx.lineWidth=6;
     ctx.beginPath(); ctx.moveTo(-20,26); ctx.quadraticCurveTo(2,46, 24,26); ctx.stroke();
-  } else if(ex==='sad' || ex==='angry'){
+  } else if(ex==='angry'){
+    ctx.strokeStyle=INK; ctx.lineWidth=7;
+    ctx.beginPath(); ctx.moveTo(-20,34); ctx.lineTo(22,34); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-20,34); ctx.lineTo(-13,25); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(22,34); ctx.lineTo(15,25); ctx.stroke();
+  } else if(ex==='sad'){
     ctx.strokeStyle=INK; ctx.lineWidth=6;
     ctx.beginPath(); ctx.moveTo(-18,38); ctx.quadraticCurveTo(2,24, 22,38); ctx.stroke();
   } else if(ex==='surprised'){
@@ -1089,6 +1117,99 @@ function speechBubble(ctx, text, x, y, side, avoid){
   ctx.fillStyle='#241a12'; ctx.textAlign='center'; ctx.textBaseline='middle';
   let yy = by + 30 + lh/2 - 6;
   for(const l of lines){ ctx.fillText(l, bx+bw/2, yy); yy += lh; }
+}
+
+/* ---------------- scene staging (v5) ----------------
+   A scene is one background + one cast. Several lines play inside it with no
+   cut: the speaker changes, the listener reacts, the camera drifts slowly.
+   A cut only happens when the background changes.   */
+let TL_SCENES = [];
+function buildSceneList(lines){
+  const out=[];
+  for(const l of lines){
+    let sc = out[out.length-1];
+    if(!sc || sc.bg !== l.bg){ sc = {bg:l.bg, start:l.start, end:l.start+l.dur+GAP, lines:[], cast:[]}; out.push(sc); }
+    sc.lines.push(l); sc.end = l.start + l.dur + GAP;
+  }
+  for(const sc of out){
+    const c=[];
+    for(const l of sc.lines){
+      if(l.spk!=='N' && l.spk!=='O' && !c.includes(l.spk)) c.push(l.spk);
+      if(l.other && !c.includes(l.other)) c.push(l.other);
+    }
+    if(!c.length){ c.push('A'); c.push('B'); }
+    sc.cast = c.slice(0,10);
+  }
+  return out;
+}
+function castSlots(n){
+  if(n<=1) return [{x:360,s:1.16,f:1215}];
+  if(n===2) return [{x:250,s:1.16,f:1215},{x:470,s:1.08,f:1215}];
+  if(n===3) return [{x:150,s:1.06,f:1215},{x:360,s:1.12,f:1215},{x:570,s:1.06,f:1215}];
+  if(n===4) return [{x:100,s:0.98,f:1215},{x:270,s:1.06,f:1215},{x:450,s:1.06,f:1215},{x:620,s:0.98,f:1215}];
+  const front=3, back=n-front, out=[];
+  for(let i=0;i<back;i++){
+    const x = back===1 ? 360 : 90 + (540*i/(back-1));
+    out.push({x:Math.round(x), s:0.72, f:1152, back:true});
+  }
+  [150,360,570].forEach(x=> out.push({x, s:1.0, f:1235}));
+  return out;
+}
+function sceneAt(t){
+  if(!TL_SCENES.length) return null;
+  for(const sc of TL_SCENES){ if(t < sc.end) return sc; }
+  return TL_SCENES[TL_SCENES.length-1];
+}
+function reactExpr(e){
+  return e==='angry' ? 'surprised' : e==='happy' ? 'happy' : e==='sad' ? 'sad' : 'neutral';
+}
+function drawSceneFrame(ctx, sc, line, local){
+  const W=720, H=1280;
+  const fn = BGS[sc.bg] || bgMarket;
+  const tIn = local + (line.start - sc.start);
+  const len = Math.max(1, sc.end - sc.start);
+  const k = 1 + 0.045*Math.min(1, tIn/len);      // slow push, never a cut
+  const preSlots = castSlots(sc.cast.length);
+  HEAD_RECTS = preSlots.map(sl=>[sl.x-96*sl.s, sl.f-500*sl.s, sl.x+96*sl.s, sl.f-250*sl.s]);
+  ctx.save();
+  ctx.translate(W/2, H*0.72); ctx.scale(k,k); ctx.translate(-W/2, -H*0.72);
+  fn(ctx, tIn);
+  HEAD_RECTS = null;
+  const slots = castSlots(sc.cast.length);
+  const heads = [];
+  let reactKey = line.other || null;
+  if(!reactKey){
+    const i = sc.lines.indexOf(line);
+    for(let j=i-1;j>=0;j--){ const p=sc.lines[j].spk; if(p!==line.spk && p!=='N' && p!=='O' && sc.cast.includes(p)){ reactKey=p; break; } }
+  }
+  sc.cast.forEach((key,i)=>{
+    const sl = slots[i] || slots[slots.length-1];
+    const isSpk = key === line.spk;
+    const isReact = !isSpk && key === reactKey;
+    drawStanding(ctx, CHAR_STYLE[key] || CHAR_STYLE.A, tIn + i*0.85, {
+      x: sl.x, floor: sl.f, facing: sl.x < W/2 ? 1 : -1,
+      scale: sl.s,
+      lift: isSpk ? 7 : 0,
+      talking: isSpk && local < line.dur + 0.15,
+      walk: 0,
+      expr: isSpk ? (line.expr || 'neutral') : (isReact ? reactExpr(line.expr) : 'neutral'),
+      mouthShape: isSpk ? mouthShapeAt(line, Math.min(local, line.dur)) : null,
+      nod: isReact
+    });
+    heads.push([sl.x-86*sl.s, sl.f-480*sl.s, sl.x+86*sl.s, sl.f-300*sl.s]);
+  });
+  ctx.restore();
+  const sx = x => W/2 + (x - W/2)*k;
+  if(line.spk === 'N' || line.spk === 'O'){
+    drawSubtitle(ctx, line.text);
+  } else {
+    const idx = sc.cast.indexOf(line.spk);
+    if(idx >= 0){
+      const sl = slots[idx];
+      const avoid = (SIGNS[sc.bg] || []).concat(heads.map(h=>[sx(h[0]), h[1], sx(h[2]), h[3]]));
+      speechBubble(ctx, line.text, sx(sl.x), 585, sl.x < W/2 ? 1 : -1, avoid);
+    }
+  }
 }
 
 /* ---------------- scene frame ---------------- */
@@ -1289,7 +1410,9 @@ const STORY_BEATS = [
     ['B','நாளைக்கு நாம சேர்ந்து போவோம்.','happy']]},
   {bg:'palms', lines:[
     ['N','பெரியவங்க சொல் கேக்கணும். அதுதான் கதையின் நீதி.','neutral'],
-    ['A','சரி தாத்தா, நாளைக்கு பாக்கலாம்.','happy']]}
+    ['A','சரி தாத்தா, நாளைக்கு பாக்கலாம்.','happy'],
+    ['B','நானும் வருவேன் தாத்தா!','happy'],
+    ['T','சந்தோஷம் தம்பி. நல்லா இரு.','happy']]}
 ];
 
 function pickSlots(idea){
@@ -1556,8 +1679,11 @@ function drawIdle(){
 }
 
 function paintLine(ctx, line, local){
-  if(videoMode==='character') drawCharacterScene(ctx, line, local, line.dur, {subtitle: showSub});
-  else drawScene(ctx, line, local, line.dur);
+  if(videoMode==='character'){
+    const sc = sceneAt(line.start + local);
+    if(sc){ drawSceneFrame(ctx, sc, line, local); return; }
+    drawCharacterScene(ctx, line, local, line.dur, {subtitle: showSub});
+  } else drawScene(ctx, line, local, line.dur);
 }
 
 /* ---------------- timeline ---------------- */
@@ -1621,6 +1747,7 @@ async function renderLines(srcLines){
 
     const tl = await buildTimeline(html=>setStatus('s3status', html), srcLines || scenes);
     if(!tl.lines.length) throw new Error('வரி இல்ல');
+    TL_SCENES = buildSceneList(tl.lines);
 
     const dest = actx.createMediaStreamDestination();
     const vstream = stage.captureStream(FPS);
@@ -1758,6 +1885,7 @@ async function previewLines(srcLines){
     await actx.resume();
     await ensureEngine();
     const tl = await buildTimeline(html=>setStatus('s3status', html), srcLines || scenes);
+    TL_SCENES = buildSceneList(tl.lines);
     const t0 = actx.currentTime + 0.3;
     for(const l of tl.lines){
       const src = actx.createBufferSource();
