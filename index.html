@@ -1091,7 +1091,7 @@ function bubbleLayout(ctx, text){
   return {lines, lh, bw, bh};
 }
 function rectsHit(a,b){ return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }
-function speechBubble(ctx, text, x, y, side, avoid){
+function speechBubble(ctx, text, x, y, side, avoid, thought){
   const W=720;
   const L = bubbleLayout(ctx, text);
   const lines = L.lines, lh = L.lh, bw = L.bw, bh = L.bh;
@@ -1107,13 +1107,23 @@ function speechBubble(ctx, text, x, y, side, avoid){
       }
     }
   }
-  ctx.fillStyle='#ffffff';
+  ctx.fillStyle = thought ? '#fffdf0' : '#ffffff';
   rrPath(ctx, bx, by, bw, bh, 18); ctx.fill();
-  ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
+  ctx.lineWidth=6; ctx.strokeStyle=INK;
+  if(thought){ ctx.setLineDash([16,11]); }
+  ctx.stroke();
+  if(thought){ ctx.setLineDash([]); }
   const tx = Math.max(bx+34, Math.min(bx+bw-34, x));
-  ctx.beginPath();
-  ctx.moveTo(tx-16, by+bh-2); ctx.lineTo(tx, by+bh+26); ctx.lineTo(tx+16, by+bh-2);
-  ctx.closePath(); ctx.fillStyle='#ffffff'; ctx.fill(); ctx.strokeStyle=INK; ctx.stroke();
+  if(thought){
+    // a thought trail instead of a speech tail
+    ctx.fillStyle='#fffdf0'; ctx.strokeStyle=INK; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(tx-18, by+bh+24, 10, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tx-34, by+bh+50, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(tx-16, by+bh-2); ctx.lineTo(tx, by+bh+26); ctx.lineTo(tx+16, by+bh-2);
+    ctx.closePath(); ctx.fillStyle='#ffffff'; ctx.fill(); ctx.strokeStyle=INK; ctx.stroke();
+  }
   ctx.fillStyle='#241a12'; ctx.textAlign='center'; ctx.textBaseline='middle';
   let yy = by + 30 + lh/2 - 6;
   for(const l of lines){ ctx.fillText(l, bx+bw/2, yy); yy += lh; }
@@ -1177,8 +1187,8 @@ function drawSceneFrame(ctx, sc, line, local){
   HEAD_RECTS = null;
   const slots = castSlots(sc.cast.length);
   const heads = [];
-  let reactKey = line.other || null;
-  if(!reactKey){
+  let reactKey = line.think ? null : (line.other || null);
+  if(!reactKey && !line.think){
     const i = sc.lines.indexOf(line);
     for(let j=i-1;j>=0;j--){ const p=sc.lines[j].spk; if(p!==line.spk && p!=='N' && p!=='O' && sc.cast.includes(p)){ reactKey=p; break; } }
   }
@@ -1190,25 +1200,22 @@ function drawSceneFrame(ctx, sc, line, local){
       x: sl.x, floor: sl.f, facing: sl.x < W/2 ? 1 : -1,
       scale: sl.s,
       lift: isSpk ? 7 : 0,
-      talking: isSpk && local < line.dur + 0.15,
+      talking: isSpk && !line.think && local < line.dur + 0.15,
       walk: 0,
       expr: isSpk ? (line.expr || 'neutral') : (isReact ? reactExpr(line.expr) : 'neutral'),
-      mouthShape: isSpk ? mouthShapeAt(line, Math.min(local, line.dur)) : null,
+      eyes: (isSpk && line.think) ? 'open' : undefined,
+      mouthShape: (isSpk && !line.think) ? mouthShapeAt(line, Math.min(local, line.dur)) : null,
       nod: isReact
     });
     heads.push([sl.x-86*sl.s, sl.f-480*sl.s, sl.x+86*sl.s, sl.f-300*sl.s]);
   });
   ctx.restore();
   const sx = x => W/2 + (x - W/2)*k;
-  if(line.spk === 'N' || line.spk === 'O'){
-    drawSubtitle(ctx, line.text);
-  } else {
-    const idx = sc.cast.indexOf(line.spk);
-    if(idx >= 0){
-      const sl = slots[idx];
-      const avoid = (SIGNS[sc.bg] || []).concat(heads.map(h=>[sx(h[0]), h[1], sx(h[2]), h[3]]));
-      speechBubble(ctx, line.text, sx(sl.x), 585, sl.x < W/2 ? 1 : -1, avoid);
-    }
+  const idx = sc.cast.indexOf(line.spk);
+  if(idx >= 0){
+    const sl = slots[idx];
+    const avoid = (SIGNS[sc.bg] || []).concat(heads.map(h=>[sx(h[0]), h[1], sx(h[2]), h[3]]));
+    speechBubble(ctx, line.text, sx(sl.x), 585, sl.x < W/2 ? 1 : -1, avoid, !!line.think);
   }
 }
 
@@ -1376,40 +1383,39 @@ const EXPR_TA = {neutral:'சாதாரணம்', happy:'சந்தோஷ�
    This is a structure, not a language model: the Tamil is written here.   */
 const STORY_BEATS = [
   {bg:'palms', lines:[
-    ['N','இது ஒரு சின்ன கிராமம். இங்க {hero} தாயோட வாழ்ந்தான்.','neutral'],
-    ['N','ஒவ்வொரு காலையிலும் {hero} {thing} வித்து வியாபாரம் பண்ணுவான்.','neutral']]},
+    ['A','இது என் சின்ன கிராமம். ஒவ்வொரு காலையிலும் நான் {thing} வித்து வியாபாரம் பண்ணுவேன்.','neutral','think']]},
   {bg:'house', lines:[
     ['A','அம்மா, இன்னிக்கு நாலு லிட்டர் {thing} எடுத்துக்கிறேன்.','happy'],
-    ['N','அவனோட நண்பி {friend} பக்கத்து வீட்டுல இருந்தா.','neutral']]},
+    ['B','டே {hero}, இன்னிக்கு சந்தைல கூட்டம் அதிகம். சீக்கிரம் போ.','happy']]},
   {bg:'house', lines:[
-    ['B','டே {hero}, இன்னிக்கு சந்தைல கூட்டம் அதிகம். சீக்கிரம் போ.','happy'],
-    ['A','சரி, நான் போறேன். நீயும் வா.','happy']]},
+    ['A','சரி, நான் போறேன். நீயும் வா.','happy'],
+    ['B','நான் அப்புறம் வரேன். நீ முதல்ல போ.','neutral']]},
   {bg:'palms', lines:[
-    ['N','வழியில ஒரு பழைய பாலம். அது உடைஞ்சு கிடந்தது.','neutral'],
+    ['A','வழியில ஒரு பழைய பாலம். அது உடைஞ்சு கிடக்கு.','neutral','think'],
     ['T','தம்பி, இந்த பாலம் நம்ப முடியாது. வேற வழியில போ.','neutral']]},
   {bg:'palms', lines:[
     ['A','தாத்தா, நேரமாகுது. நான் இதே வழியில போறேன்.','angry'],
     ['T','பிடிவாதம் நல்லதில்லை தம்பி.','sad']]},
   {bg:'palms', lines:[
-    ['N','பாதி தூரம் போனதும், கூடை கீழ விழுந்தது.','surprised'],
-    ['O','டொக்! கூடை உடைஞ்சு {thing} கொட்டிடுச்சு.','surprised']]},
+    ['A','பாதி தூரம் வந்துட்டேன். இன்னும் கொஞ்சம் தான்.','neutral','think'],
+    ['A','அய்யோ! கூடை உடைஞ்சு {thing} கொட்டிடுச்சு!','surprised']]},
   {bg:'market', lines:[
     ['B','அய்யோ! இப்போ என்ன பண்றது?','sad'],
     ['A','பயப்படாதே. நாம சேர்ந்து சரி பண்ணலாம்.','neutral']]},
   {bg:'market', lines:[
-    ['N','இருவரும் சேர்ந்து பொறுக்கி, மறுபடி நடந்தாங்க.','neutral'],
-    ['B','உன் கையில இப்போ ஒரு லிட்டர் தான் மிச்சம்.','sad']]},
+    ['B','உன் கையில இப்போ ஒரு லிட்டர் தான் மிச்சம்.','sad'],
+    ['A','ஒரு லிட்டர் தான் மிச்சம். ஆனா நம்பிக்கை போகல.','neutral','think']]},
   {bg:'shop', lines:[
     ['T','நான் சொன்னேன்ல? பாலம் நம்ப முடியாதுன்னு.','angry'],
     ['A','சரி தாத்தா. இனிமே உங்க சொல் கேக்கிறேன்.','sad']]},
   {bg:'shop', lines:[
-    ['N','சந்தைக்கு போனப்போ, கடைக்காரர் ஒரு ஆச்சரியம் காத்திருந்தது.','surprised'],
-    ['T','உங்க கஷ்டம் தெரிஞ்சு, நான் {thing} வாங்கிக்கிறேன். நல்ல விலைக்கு.','happy']]},
+    ['T','உங்க கஷ்டம் தெரிஞ்சு, நான் {thing} வாங்கிக்கிறேன். நல்ல விலைக்கு.','happy'],
+    ['A','இவ்வளவு கஷ்டத்துலயும் இவர் நமக்கு உதவுறாரு.','surprised','think']]},
   {bg:'market', lines:[
     ['A','நன்றி தாத்தா! இன்னிக்கு நல்ல பாடம் கிடைச்சுது.','happy'],
     ['B','நாளைக்கு நாம சேர்ந்து போவோம்.','happy']]},
   {bg:'palms', lines:[
-    ['N','பெரியவங்க சொல் கேக்கணும். அதுதான் கதையின் நீதி.','neutral'],
+    ['A','பெரியவங்க சொல் கேக்கணும். அதுதான் கதையின் நீதி.','neutral','think'],
     ['A','சரி தாத்தா, நாளைக்கு பாக்கலாம்.','happy'],
     ['B','நானும் வருவேன் தாத்தா!','happy'],
     ['T','சந்தோஷம் தம்பி. நல்லா இரு.','happy']]}
@@ -1440,8 +1446,8 @@ function generateStory(idea, short){
   const beats = short ? STORY_BEATS.slice(0,4).concat(STORY_BEATS.slice(-2)) : STORY_BEATS;
   const out = [];
   for(const b of beats){
-    for(const [spk,text,expr] of b.lines){
-      out.push({spk, text: fillSlots(text, slots), expr: expr||'neutral', bg: b.bg});
+    for(const [spk,text,expr,kind] of b.lines){
+      out.push({spk, text: fillSlots(text, slots), expr: expr||'neutral', bg: b.bg, think: kind==='think'});
     }
   }
   return {title: idea && idea.trim() ? idea.trim().slice(0,40) : 'என் கதை', scenes: out, slots};
@@ -1699,8 +1705,9 @@ async function buildTimeline(progress, srcLines){
     const res = await synth(text, s.spk, progress);
     const dur = res.samples.length / res.rate;
     const bg = s.bg || BG_ORDER[Math.floor(tl.length/2) % BG_ORDER.length];
-    const other = (s.spk==='N'||s.spk==='O') ? null : listenerFor(text, s.spk);
-    tl.push({spk: s.spk, text, buf: res, start: t, dur, bg, other, ipa: res.ipa || null, expr: s.expr || 'neutral'});
+    const think = !!s.think;
+    const other = think ? null : listenerFor(text, s.spk);
+    tl.push({spk: s.spk, text, buf: res, start: t, dur, bg, other, think, ipa: res.ipa || null, expr: s.expr || 'neutral'});
     t += dur + GAP;
   }
   // a second figure only when the line addresses someone in the cast
